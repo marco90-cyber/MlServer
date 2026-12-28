@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Due unità di un server, con le spie -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M34,35h40a4,4 0,0 1,4 4v8a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-8a4,4 0,0 1,4 -4zM34,57h40a4,4 0,0 1,4 4v8a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-8a4,4 0,0 1,4 -4zM39,43h1M39,65h1M58,43h11M58,65h11" />
+</vector>
