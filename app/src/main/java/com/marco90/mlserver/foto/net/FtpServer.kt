@@ -281,6 +281,12 @@ class FtpServer(
                         else reply("550 Folder not found")
                         return true
                     }
+                    // SITE SDCARD: nome della cartella della scheda SD (lo usa MLFoto)
+                    if (arg.equals("SDCARD", ignoreCase = true)) {
+                        val sd = com.marco90.mlserver.foto.data.SdMove.sdCard()
+                        if (sd != null) reply("200 ${sd.name}") else reply("550 No SD card")
+                        return true
+                    }
                     val ip = if (arg.equals("TAILSCALE", ignoreCase = true)) Tailscale.address() else null
                     // SITE SPACE <cartella>: spazio totale e libero di quella memoria (lo usa MLFoto)
                     val space = if (arg.startsWith("SPACE", ignoreCase = true)) {
