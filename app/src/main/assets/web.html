@@ -361,12 +361,15 @@ const kind = name => Object.keys(KINDS).find(k => KINDS[k].test(name)) || 'file'
 const files = {path: location.hash ? decodeURIComponent(location.hash.slice(1)) : '', entries: [], sort: 'name', desc: false, uploads: [], active: null, readOnly: false};
 const bytes = n => { if (n < 1000) return n + ' B'; const u = ['kB', 'MB', 'GB', 'TB']; let v = n, i = -1; do { v /= 1000; i++; } while (v >= 1000 && i < 3); return (v >= 100 ? v.toFixed(0) : v.toFixed(1)).replace('.', ',') + ' ' + u[i]; };
 const dateFmt = new Intl.DateTimeFormat('it', {dateStyle: 'medium', timeStyle: 'short'});
+// Dal pannello di controllo la pagina sta sotto /foto, altrimenti alla radice
+const BASE = location.pathname.startsWith('/foto') ? '/foto' : '';
+if (BASE) $('footer').insertAdjacentHTML('afterbegin', '<a href="/">← Pannello MlServer</a> · ');
 const q = p => encodeURIComponent('/' + p);
-const fUrl = p => '/dl?path=' + q(p);
+const fUrl = p => BASE + '/dl?path=' + q(p);
 function goFiles(path) { location.hash = encodeURIComponent(path); }
 addEventListener('hashchange', () => { files.path = decodeURIComponent(location.hash.slice(1)); renderFiles(); });
 async function api(url, data) {
-  const res = await fetch(url, data ? {method: 'POST', headers: {'X-ML-Request': '1'}, body: new URLSearchParams(data)} : {cache: 'no-store'});
+  const res = await fetch(BASE + url, data ? {method: 'POST', headers: {'X-ML-Request': '1'}, body: new URLSearchParams(data)} : {cache: 'no-store'});
   if (!res.ok) throw new Error(await res.text() || res.statusText);
   return res;
 }
@@ -457,7 +460,7 @@ function nextUpload() {
   let last = 0, t0 = performance.now();
   const x = u.xhr = new XMLHttpRequest();
   const finish = state => { u.state = state; files.active = null; u.xhr = null; drawTray(); nextUpload(); };
-  x.open('POST', `/put?path=${q(u.base)}&rel=${encodeURIComponent(u.rel)}&name=${encodeURIComponent(u.name)}`);
+  x.open('POST', `${BASE}/put?path=${q(u.base)}&rel=${encodeURIComponent(u.rel)}&name=${encodeURIComponent(u.name)}`);
   x.setRequestHeader('X-ML-Request', '1');
   x.setRequestHeader('Content-Type', 'application/octet-stream');
   x.upload.onprogress = e => {
@@ -585,7 +588,7 @@ function more() {
     }
     const b = document.createElement('button');
     b.className = 'gcell' + (f.video ? ' video' : ''); b.dataset.act = 'vOpen'; b.dataset.i = i; b.title = f.path.split('/').pop();
-    const img = document.createElement('img'); img.loading = 'lazy'; img.alt = b.title; img.src = '/thumb?path=' + q(f.path);
+    const img = document.createElement('img'); img.loading = 'lazy'; img.alt = b.title; img.src = BASE + '/thumb?path=' + q(f.path);
     b.append(img); grid.append(b);
   }
   gallery.shown = end;

@@ -32,6 +32,10 @@ class AppSettings private constructor(ctx: Context) {
     var netShowHidden by bool("net_show_hidden", false)
     var netReadOnly by bool("net_read_only", false)
     // FTP e browser sono alternativi: si sceglie uno dei due
+    var netDav by bool("net_dav", false)
+    var netDlna by bool("net_dlna", false)
+    /** Identifica il server DLNA: la TV lo riconosce anche dopo un riavvio. */
+    var dlnaId by str("dlna_id", "")
     var netFtp by bool("net_ftp", true)
     var netHttp by bool("net_http_only", false)
     /** Server sempre attivo: riparte all'accensione se era acceso. */

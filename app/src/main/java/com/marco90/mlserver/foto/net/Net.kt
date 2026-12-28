@@ -14,6 +14,8 @@ data class NetStatus(
     val running: Boolean = false,
     val ftpUrl: String? = null,
     val httpUrl: String? = null,
+    val davUrl: String? = null,
+    val dlna: Boolean = false,
     val user: String = "",
     val password: String = "",
     val clients: Int = 0,

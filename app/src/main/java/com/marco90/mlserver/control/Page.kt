@@ -54,7 +54,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}.embed aside,.embed h1,.embed .s
 <div id="app" hidden>
 <aside><b>MlServer</b>
 <button data-v="home" class="on">Panoramica</button><button data-v="info">Dettagli</button>
-<button data-v="net">Rete</button><button data-v="files">File</button><button data-v="server">Server</button><button data-v="camera">Camera</button><button data-v="cmd">Comandi</button><button data-v="apps">App</button><button data-v="screen">Schermo</button><button data-v="guard">Sorveglianza</button><button id="out">Esci</button></aside>
+<button data-v="net">Rete</button><button data-v="files">File</button><button id="photos">Foto e galleria</button><button data-v="server">Server</button><button data-v="camera">Camera</button><button data-v="cmd">Comandi</button><button data-v="apps">App</button><button data-v="screen">Schermo</button><button data-v="guard">Sorveglianza</button><button id="out">Esci</button></aside>
 <main><h1 id="title">Panoramica</h1><p class="sub"><span id="phone"></span> <span id="status"></span></p>
 <section id="home"><div class="bar"><button id="ring" class="primary">Fai suonare</button><button id="stop">Ferma</button>
 <a class="b" id="map" target="_blank" rel="noreferrer" hidden>Apri la mappa</a></div>
@@ -312,6 +312,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-v]'),function(b){b
 el('login').onsubmit=function(e){e.preventDefault();save(el('key').value.trim().toLowerCase());el('bad').textContent='';load()};
 el('ring').onclick=function(){api('POST','/api/ring')};el('stop').onclick=function(){api('POST','/api/stop')};
 el('out').onclick=function(){logout()};
+el('photos').onclick=function(){cookie();location.href='/foto/'};
 el('up').onclick=function(){cwd=cwd.split('/').slice(0,-1).join('/');files()};
 el('mkdir').onclick=function(){var v=prompt('Nome della cartella');if(v)api('POST','/api/files/mkdir'+q(join(cwd,v))).then(files).catch(fail)};
 el('pick').onclick=function(){el('file').click()};el('pickDir').onclick=function(){el('folder').click()};

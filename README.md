@@ -7,8 +7,15 @@ I server nuovi che serviranno si aggiungono a questa app.
 
 - **Foto e file**: FTP e accesso dal browser con galleria; riconosce cose e testo nelle foto ricevute
   (ML Kit, in locale). È il server usato da MLFoto (porta 6235).
+- **Disco di rete (WebDAV)**: il telefono, scheda SD compresa, compare come disco su Windows, Mac e Linux
+  (porta 6237, stesso nome utente e password). Su Windows: `net use Z: http://IP:6237/ /user:mlapps *`.
+  Windows di norma non scarica file oltre circa 50 MB da un disco WebDAV (valore `FileSizeLimitInBytes`
+  del servizio WebClient).
+- **Musica e video (DLNA)**: TV e VLC trovano il server da soli (porta 6238). DLNA non ha password: è spento
+  di default e risponde solo alla rete locale.
 - **Controllo remoto**: stato del telefono, rete, file, fotocamera, microfono, schermo, app, sorveglianza.
   Si usa da [MLControl](https://github.com/marco90-cyber/Mlcontrol) o dal browser (porta 8765, con chiave).
+  Dal browser, «Foto e galleria» apre anche foto e file, senza un secondo accesso.
 
 Fuori casa si usa con Tailscale: i collegamenti non sono cifrati, usarli solo su reti di cui ci si fida.
 

@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import android.os.SystemClock
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -32,6 +34,9 @@ import com.marco90.mlserver.control.PORT
 import com.marco90.mlserver.control.ServerService
 import com.marco90.mlserver.control.accessKey
 import com.marco90.mlserver.control.addresses
+import com.marco90.mlserver.control.battery
+import com.marco90.mlserver.foto.data.Volumes
+import com.marco90.mlserver.foto.data.formatSize
 import com.marco90.mlserver.control.prefs
 import com.marco90.mlserver.foto.net.Net
 import com.marco90.mlserver.foto.net.start
@@ -96,7 +101,7 @@ private fun Home(open: (Page) -> Unit) {
     }) {
         ModuleCard(
             "Foto e file", "Server FTP e browser, per MLFoto e PC",
-            files.running, files.ftpUrl ?: files.httpUrl, files.error,
+            files.running, files.ftpUrl ?: files.httpUrl ?: files.davUrl, files.error,
             onSwitch = { if (it) Net.start(ctx) else Net.stop(ctx) }
         ) { open(Page.FILES) }
         ModuleCard(
@@ -104,12 +109,51 @@ private fun Home(open: (Page) -> Unit) {
             control, ip?.let { "http://$it:$PORT  ·  chiave ${accessKey(ctx)}" }, null,
             onSwitch = { on -> switchControl(ctx, on) }
         ) { open(Page.CONTROL) }
+        StatusCard(tick, files.clients, control)
         MLGroup("Telefono") {
             MLNavRow(
                 "Permessi", if (missing == 0) "Tutti concessi" else "$missing da concedere",
                 icon = Icons.Outlined.Security
             ) { open(Page.PERMISSIONS) }
         }
+    }
+}
+
+/** Come sta il telefono che fa da server. */
+@Composable
+private fun StatusCard(tick: Int, fileClients: Int, control: Boolean) {
+    val ctx = LocalContext.current
+    val rows = remember(tick, fileClients, control) {
+        buildList {
+            val b = battery(ctx)
+            add("Batteria" to "${b.level}%${if (b.charging) ", in carica" else ""} · ${b.temp.toInt()} °C")
+            for (v in Volumes.all()) {
+                val free = formatSize(v.dir.usableSpace)
+                add((if (v.primary) "Memoria interna" else v.name) to "$free liberi di ${formatSize(v.dir.totalSpace)}")
+            }
+            add("Telefono acceso da" to since(SystemClock.elapsedRealtime()))
+            if (control) add("Controllo attivo da" to since(System.currentTimeMillis() - ServerService.startedAt))
+            val connected = fileClients + if (control) ServerService.clients().size else 0
+            add("Dispositivi collegati" to "$connected")
+        }
+    }
+    HeroCard {
+        Text("Stato del server", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        rows.forEach { (name, value) ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(name, modifier = Modifier.weight(1f))
+                Text(value, textAlign = TextAlign.End, modifier = Modifier.weight(1.4f))
+            }
+        }
+    }
+}
+
+private fun since(ms: Long): String {
+    val min = ms.coerceAtLeast(0) / 60000
+    return when {
+        min >= 1440 -> "${min / 1440} g ${min % 1440 / 60} h"
+        min >= 60 -> "${min / 60} h ${min % 60} min"
+        else -> "$min min"
     }
 }
 

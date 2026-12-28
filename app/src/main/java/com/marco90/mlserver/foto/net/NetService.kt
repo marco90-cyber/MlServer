@@ -19,6 +19,9 @@ import com.marco90.mlserver.foto.data.AppLog
 import com.marco90.mlserver.foto.data.AppSettings
 import com.marco90.mlserver.foto.data.formatSize
 import com.marco90.mlserver.foto.data.ROOT
+import com.marco90.mlserver.share.DavServer
+import com.marco90.mlserver.share.DlnaServer
+import com.marco90.mlserver.share.PhoneTree
 import java.io.File
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -37,6 +40,9 @@ fun Net.stop(ctx: Context) {
 class NetService : Service() {
     private var ftp: FtpServer? = null
     private var http: HttpServer? = null
+    private var dav: DavServer? = null
+    private var dlna: DlnaServer? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var baseText = ""
@@ -46,7 +52,7 @@ class NetService : Service() {
     /** Ogni secondo aggiorna la notifica con i trasferimenti in corso. */
     private val ticker = object : Runnable {
         override fun run() {
-            if (ftp == null && http == null) return
+            if (!anyServer()) return
             refresh()
             updateNotification()
             handler.postDelayed(this, 1000)
@@ -71,23 +77,26 @@ class NetService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (ftp != null || http != null) return START_STICKY
+        if (anyServer()) return START_STICKY
         startAll()
         return START_STICKY
     }
 
+    private fun anyServer() = ftp != null || http != null || dav != null || dlna != null
+
     /** Indirizzi e dispositivi collegati possono cambiare a server acceso (Wi-Fi, cavo USB, avvio). */
     private fun refresh() {
         val ip = Net.addresses().firstOrNull()?.second ?: "?"
-        val clients = ftpClients + (http?.recentClients() ?: 0)
+        val clients = ftpClients + (http?.recentClients() ?: 0) + (dav?.recentClients()?.size ?: 0)
         Net.update { st ->
             st.copy(
                 ftpUrl = st.ftpUrl?.let { "ftp://$ip:${it.substringAfterLast(':')}" },
                 httpUrl = st.httpUrl?.let { "http://$ip:${it.substringAfterLast(':')}" },
+                davUrl = st.davUrl?.let { "http://$ip:${it.trimEnd('/').substringAfterLast(':')}" },
                 clients = clients,
             )
         }
-        baseText = listOfNotNull(Net.status.value.ftpUrl, Net.status.value.httpUrl).joinToString("  ·  ")
+        baseText = listOfNotNull(Net.status.value.ftpUrl, Net.status.value.httpUrl, Net.status.value.davUrl).joinToString("  ·  ")
     }
 
     private fun startAll() {
@@ -97,6 +106,7 @@ class NetService : Service() {
         val ip = Net.addresses().firstOrNull()?.second
         var ftpUrl: String? = null
         var httpUrl: String? = null
+        var davUrl: String? = null
         var error: String? = null
 
         foreground("Avvio…")
@@ -112,7 +122,25 @@ class NetService : Service() {
             httpUrl = "http://${ip ?: "?"}:${s.netPort + 1}"
         } catch (e: Exception) { error = (error?.plus("\n") ?: "") + "Browser: porta ${s.netPort + 1} non disponibile (${e.message})" }
 
-        if (ftp == null && http == null) {
+        val tree = PhoneTree(ROOT, s.netShowHidden)
+        if (s.netDav) try {
+            dav = DavServer(s.netPort + 2, tree, user, pwd, s.netReadOnly) { Net.scan(it) }.also { it.start() }
+            davUrl = "http://${ip ?: "?"}:${s.netPort + 2}"
+        } catch (e: Exception) {
+            dav = null
+            error = (error?.plus("\n") ?: "") + "Disco di rete: porta ${s.netPort + 2} non disponibile (${e.message})"
+        }
+        if (s.netDlna) try {
+            if (s.dlnaId.isEmpty()) s.dlnaId = java.util.UUID.randomUUID().toString()
+            multicastLock = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
+                .createMulticastLock("MlServer:dlna").apply { acquire() }
+            dlna = DlnaServer(s.netPort + 3, tree, "MlServer (${Build.MODEL})", s.dlnaId).also { it.start() }
+        } catch (e: Exception) {
+            dlna = null
+            error = (error?.plus("\n") ?: "") + "Musica e video: non avviato (${e.message})"
+        }
+
+        if (!anyServer()) {
             AppLog.e("Rete", error ?: "Nessun server scelto")
             Net.set(NetStatus(running = false, error = error ?: "Nessun server scelto"))
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -127,10 +155,10 @@ class NetService : Service() {
 
         s.netDesired = true
         Indexer.start(this)
-        AppLog.i("Rete", "Servizio avviato: ${ftpUrl ?: "FTP spento"} · ${httpUrl ?: "browser spento"}")
+        AppLog.i("Rete", "Servizio avviato: ${ftpUrl ?: "FTP spento"} · ${httpUrl ?: "browser spento"} · ${davUrl ?: "disco spento"}${if (dlna != null) " · DLNA" else ""}")
         if (error != null) AppLog.w("Rete", error)
-        Net.set(NetStatus(running = true, ftpUrl = ftpUrl, httpUrl = httpUrl, user = user, password = pwd, error = error))
-        baseText = listOfNotNull(ftpUrl, httpUrl).joinToString("  ·  ")
+        Net.set(NetStatus(running = true, ftpUrl = ftpUrl, httpUrl = httpUrl, davUrl = davUrl, dlna = dlna != null, user = user, password = pwd, error = error))
+        baseText = listOfNotNull(ftpUrl, httpUrl, davUrl).joinToString("  ·  ")
         foreground(baseText)
         handler.postDelayed(ticker, 1000)
     }
@@ -141,6 +169,10 @@ class NetService : Service() {
         handler.removeCallbacks(ticker)
         ftp?.stop(); ftp = null
         http?.stop(); http = null
+        dav?.stop(); dav = null
+        dlna?.stop(); dlna = null
+        try { multicastLock?.release() } catch (_: Exception) { }
+        multicastLock = null
         try { wifiLock?.release() } catch (_: Exception) { }
         try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) { }
         wifiLock = null; wakeLock = null
@@ -220,6 +252,8 @@ class NetService : Service() {
     private fun serverInfo(st: NetStatus): String = buildList {
         st.ftpUrl?.let { add("FTP: $it") }
         st.httpUrl?.let { add("Browser: $it") }
+        st.davUrl?.let { add("Disco: $it") }
+        if (st.dlna) add("Musica e video: attivo")
         Net.usbAddress()?.let { add("USB: $it") }
         Tailscale.address()?.let { ip ->
             st.ftpUrl?.let { add("Tailscale: ftp://$ip:${it.substringAfterLast(':')}") }

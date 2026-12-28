@@ -24,7 +24,9 @@ class HttpServer(
     private val readOnly: Boolean,
     /** La pagina web (assets/web.html). */
     private val webPage: String,
-) : NanoHTTPD(port) {
+    /** null: tutte le interfacce. */
+    host: String? = null,
+) : NanoHTTPD(host, port) {
 
     private val WRITES = setOf("/put", "/mkdir", "/delete", "/move")
     private val fs = ShareFs(root)

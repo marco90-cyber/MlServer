@@ -149,6 +149,19 @@ fun ServerScreen(onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = null)
                 if (st.running) {
                     st.ftpUrl?.let { Address("FTP", it) }
                     st.httpUrl?.let { Address("BROWSER", it) }
+                    st.davUrl?.let { url ->
+                        Address("DISCO", url)
+                        tailscale?.let { ip -> Address("TAILSCALE DISCO", "http://$ip:${url.substringAfterLast(':')}") }
+                        Address("WINDOWS", "net use Z: $url /user:${st.user} *")
+                        Text(
+                            "Copia il comando nel Prompt di Windows e scrivi la password: il telefono compare come disco Z:. Su Mac usa Vai › Connessione al server con l'indirizzo DISCO.",
+                            style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = .85f)
+                        )
+                    }
+                    if (st.dlna) Text(
+                        "Musica e video: sulla TV o in VLC scegli il server «MlServer» nella rete di casa.",
+                        style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = .85f)
+                    )
                     // Indirizzo del tethering USB: segue il cavo anche se si collega a servizio già avviato.
                     // Fuori casa: questi funzionano da ogni dispositivo con lo stesso account Tailscale
                     tailscale?.let { ip ->
@@ -181,10 +194,12 @@ fun ServerScreen(onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = null)
             val editable = !st.running
             CompositionLocalProvider(LocalPrefEnabled provides editable) {
                 MLGroup("Server") {
-                    MLSwitchRow("Server FTP", "Per Esplora file, FileZilla, VLC", s.netFtp, icon = Icons.Outlined.Devices) { if (editable) { s.netFtp = it; if (!it) s.netHttp = true } }
-                    MLSwitchRow("Accesso da browser", "Scarica e carica file da Chrome · porta ${s.netPort + 1}", s.netHttp, icon = Icons.Outlined.Language) { if (editable) { s.netHttp = it; if (!it) s.netFtp = true } }
+                    MLSwitchRow("Server FTP", "Per Esplora file, FileZilla, VLC", s.netFtp, icon = Icons.Outlined.Devices) { if (editable) { s.netFtp = it; if (!it && !s.netDav && !s.netDlna) s.netHttp = true } }
+                    MLSwitchRow("Accesso da browser", "Scarica e carica file da Chrome · porta ${s.netPort + 1}", s.netHttp, icon = Icons.Outlined.Language) { if (editable) { s.netHttp = it; if (!it && !s.netDav && !s.netDlna) s.netFtp = true } }
+                    MLSwitchRow("Disco di rete (WebDAV)", "Il telefono come disco sul computer · porta ${s.netPort + 2}", s.netDav, icon = Icons.Outlined.Devices) { if (editable) s.netDav = it }
+                    MLSwitchRow("Musica e video (DLNA)", "Per TV e VLC · senza password, solo rete di casa", s.netDlna, icon = Icons.Outlined.Devices) { if (editable) s.netDlna = it }
                     FieldRow("Porta", s.netPort.toString(), KeyboardType.Number, editable) { v ->
-                        v.toIntOrNull()?.takeIf { it in 1024..65534 }?.let { s.netPort = it }
+                        v.toIntOrNull()?.takeIf { it in 1024..65532 }?.let { s.netPort = it }
                     }
                     FieldRow("Nome utente", s.netUser, KeyboardType.Text, editable) { v -> if (v.isNotBlank()) s.netUser = v.trim() }
                     if (!s.netRandomPassword) FieldRow("Password", s.netPassword, KeyboardType.Text, editable) { v -> if (v.isNotEmpty()) s.netPassword = v }

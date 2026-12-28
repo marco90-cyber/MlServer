@@ -45,6 +45,8 @@ class ServerService : Service() {
         const val STOP_RING = "stopRing"
         const val FROM_BOOT = "fromBoot"
         @Volatile var startedAt = 0L
+        /** Dispositivi che usano il controllo remoto in questo momento. */
+        @Volatile var clients: () -> Set<String> = { emptySet() }
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -52,6 +54,7 @@ class ServerService : Service() {
     private var camera: Camera? = null
     private var mic: Mic? = null
     private var commands: Commands? = null
+    private var gallery: Gallery? = null
     private var netWatch: NetWatch? = null
     private var guard: Guard? = null
     private var useCamera = false
@@ -115,21 +118,32 @@ class ServerService : Service() {
         if (intent?.action == STOP_RING) {
             stopRing()
             if (server == null) stopSelf()
-            return START_NOT_STICKY
+            return if (server == null) START_NOT_STICKY else START_STICKY
         }
         // all'accensione la posizione si può usare solo col permesso "Consenti sempre"
-        val fromBoot = intent?.getBooleanExtra(FROM_BOOT, false) == true
+        // intent nullo: Android l'aveva chiuso e lo sta riavviando, con le stesse limitazioni dell'accensione
+        val restarted = intent == null
+        val fromBoot = restarted || intent?.getBooleanExtra(FROM_BOOT, false) == true
         val place = if (fromBoot) hasBackgroundLocation(this) else hasLocation(this)
         // la fotocamera si può attivare solo con l'app aperta, non all'accensione
         useCamera = !fromBoot && prefs(this).getBoolean("camera", false) && hasCamera(this)
         useMic = !fromBoot && prefs(this).getBoolean("mic", false) && hasMic(this)
-        goForeground(place, useCamera, useMic)
+        if (runCatching { goForeground(place, useCamera, useMic) }.isFailure) {
+            // Android può negare posizione o sensori a un servizio riavviato: si riparte senza
+            useCamera = false
+            useMic = false
+            if (runCatching { goForeground(false, false, false) }.isFailure) {
+                serverEvents.add(this, "Riavvio negato da Android")
+                stopSelf()
+                return START_NOT_STICKY
+            }
+        }
         if (useCamera) camera?.ready = true
         if (useMic) mic?.ready = true
         if (server != null) {
             // app riaperta: aggiunge la posizione se all'accensione mancava
             if (place) watchLocation()
-            return START_NOT_STICKY
+            return START_STICKY
         }
         if (!startServer()) {
             serverEvents.add(this, "Avvio non riuscito: porta $PORT occupata")
@@ -137,13 +151,17 @@ class ServerService : Service() {
             return START_NOT_STICKY
         }
         startedAt = System.currentTimeMillis()
-        serverEvents.add(this, if (fromBoot) "Server avviato all'accensione o dopo un aggiornamento" else "Server avviato")
+        serverEvents.add(this, when {
+            restarted -> "Server riavviato dopo una chiusura di Android"
+            fromBoot -> "Server avviato all'accensione o dopo un aggiornamento"
+            else -> "Server avviato"
+        })
         running.value = true
         keepAwake()
         if (place) watchLocation()
         main.post(checks)
         main.post(sampler)
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun startServer(): Boolean {
@@ -152,6 +170,7 @@ class ServerService : Service() {
         val ear = Mic(this, ::showListening).apply { ready = useMic }
         val remote = Commands(this)
         val watchman = Guard(this, eye, ear)
+        val photos = Gallery(this)
         val web = WebServer(
             { accessKey(this) },
             { snapshot(this).toString() },
@@ -170,7 +189,8 @@ class ServerService : Service() {
                     else -> Center.handle(this, r) { main.postDelayed({ restartServer() }, 1000) }
                 }
             },
-            { ip, method, path, query, ok -> AccessLog.request(this, ip, method, path, query, ok) }
+            { ip, method, path, query, ok -> AccessLog.request(this, ip, method, path, query, ok) },
+            photos::pipe
         )
         camera = eye
         mic = ear
@@ -181,6 +201,8 @@ class ServerService : Service() {
             return false
         }
         server = web
+        gallery = photos
+        clients = web::recentClients
         netWatch = NetWatch(this).apply { start() }
         guard = watchman.apply { start() }
         return true
@@ -193,6 +215,9 @@ class ServerService : Service() {
         netWatch = null
         server?.stop()
         server = null
+        gallery?.stop()
+        gallery = null
+        clients = { emptySet() }
         camera?.release()
         camera = null
         mic?.release()

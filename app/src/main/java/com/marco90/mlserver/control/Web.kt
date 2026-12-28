@@ -45,11 +45,20 @@ class WebServer(
     private val mic: () -> Response,
     private val log: () -> String,
     private val extra: (Request) -> Response,
-    private val seen: (String, String, String, Map<String, String>, Boolean) -> Unit
+    private val seen: (String, String, String, Map<String, String>, Boolean) -> Unit,
+    private val gallery: (String, String, Map<String, String>, InputStream, OutputStream) -> Unit
 ) {
     private var socket: ServerSocket? = null
-    private val pool = Executors.newFixedThreadPool(8)
+    private val pool = Executors.newFixedThreadPool(24)
     private val failures = ConcurrentHashMap<String, Pair<Int, Long>>()
+    private val recent = ConcurrentHashMap<String, Long>()
+
+    /** Chi è entrato con la chiave nell'ultimo minuto. */
+    fun recentClients(): Set<String> {
+        val limit = System.currentTimeMillis() - 60_000
+        recent.entries.removeIf { it.value < limit }
+        return recent.keys.toSet()
+    }
 
     fun start() {
         val s = ServerSocket()
@@ -100,9 +109,11 @@ class WebServer(
                 }
                 if (method == "GET" && path == "/") return reply(c, Response(200, "text/html; charset=utf-8", emptyMap(), PAGE.toByteArray()))
 
-                // il cookie vale solo per scaricare: ogni modifica richiede l'intestazione
+                // il cookie vale per scaricare e per la pagina Foto; ogni modifica richiede un'intestazione
+                val photos = path == "/foto" || path.startsWith("/foto/")
+                if (path == "/foto") return reply(c, Response(302, "text/plain", mapOf("Location" to "/foto/"), ByteArray(0)))
                 var given = headers["x-key"]
-                if (given == null && method == "GET" && path == "/api/files/download") {
+                if (given == null && (photos || (method == "GET" && path == "/api/files/download"))) {
                     given = headers["cookie"]?.split(';')?.map { it.trim() }
                         ?.firstOrNull { it.startsWith("mlc=") }?.substring(4)
                 }
@@ -118,7 +129,14 @@ class WebServer(
                     return reply(c, Response.text(401, "Chiave errata"))
                 }
                 failures.remove(ip)
+                recent[ip] = now
                 seen(ip, method, path, query, true)
+                if (photos) {
+                    // una pagina di un altro sito non può aggiungere questa intestazione
+                    if (method != "GET" && headers["x-ml-request"] == null) return reply(c, Response.text(403, "Richiesta rifiutata"))
+                    gallery(method, first[1], headers, input, c.getOutputStream())
+                    return
+                }
 
                 val length = headers["content-length"]?.toLongOrNull() ?: -1
                 val response = when {
