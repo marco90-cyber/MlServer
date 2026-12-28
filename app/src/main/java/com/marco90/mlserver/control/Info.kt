@@ -89,14 +89,12 @@ fun lastLocation(ctx: Context): Location? {
 
 /** Posizione anche con l'app chiusa: serve per leggerla dopo l'avvio automatico. */
 fun hasBackgroundLocation(ctx: Context) =
-    hasLocation(ctx) && (Build.VERSION.SDK_INT < 29 || granted(ctx, Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+    hasLocation(ctx) && granted(ctx, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
 
-@Suppress("DEPRECATION")
 fun hasUsageAccess(ctx: Context): Boolean {
     val ops = ctx.getSystemService(AppOpsManager::class.java)
     val name = AppOpsManager.OPSTR_GET_USAGE_STATS
-    val mode = if (Build.VERSION.SDK_INT >= 29) ops.unsafeCheckOpNoThrow(name, Process.myUid(), ctx.packageName)
-    else ops.checkOpNoThrow(name, Process.myUid(), ctx.packageName)
+    val mode = ops.unsafeCheckOpNoThrow(name, Process.myUid(), ctx.packageName)
     return mode == AppOpsManager.MODE_ALLOWED
 }
 
@@ -110,10 +108,6 @@ private fun duration(ms: Long): String {
 }
 
 private fun clock(ms: Long) = SimpleDateFormat("dd/MM HH:mm", Locale.ITALY).format(Date(ms))
-
-private fun section(title: String, rows: List<Pair<String, String>>) = JSONObject()
-    .put("title", title)
-    .put("rows", JSONArray(rows.map { JSONArray().put(it.first).put(it.second) }))
 
 /** Tutto quello che browser e client mostrano. */
 fun snapshot(ctx: Context): JSONObject {
@@ -132,7 +126,7 @@ fun snapshot(ctx: Context): JSONObject {
     val cm = ctx.getSystemService(ConnectivityManager::class.java)
     val caps = cm.getNetworkCapabilities(cm.activeNetwork)
     val net = mutableListOf("Connessione" to networkType(ctx))
-    if (Build.VERSION.SDK_INT >= 29 && caps != null && caps.signalStrength != NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED) {
+    if (caps != null && caps.signalStrength != NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED) {
         net += "Segnale" to "${caps.signalStrength} dBm"
     }
     ctx.getSystemService(TelephonyManager::class.java)?.networkOperatorName
@@ -144,25 +138,25 @@ fun snapshot(ctx: Context): JSONObject {
     net += "Traffico totale dall'accensione" to size(all.coerceAtLeast(0))
 
     val sections = JSONArray()
-        .put(section("Telefono", listOf(
+        .put(rows("Telefono", listOf(
             "Modello" to "${Build.MANUFACTURER} ${Build.MODEL}",
             "Android" to Build.VERSION.RELEASE,
             "Acceso da" to duration(SystemClock.elapsedRealtime())
         )))
-        .put(section("Batteria", listOf(
+        .put(rows("Batteria", listOf(
             "Carica" to "${b.level}%" + if (b.charging) " (in carica)" else "",
             "Temperatura" to String.format(Locale.ITALY, "%.1f °C", b.temp),
             "Tensione" to String.format(Locale.ITALY, "%.2f V", b.volt),
             "Salute" to health
         )))
-        .put(section("Memoria", listOf(
+        .put(rows("Memoria", listOf(
             "Spazio libero" to "${size(free)} di ${size(total)}",
             "RAM libera" to "${size(mem.availMem)} di ${size(mem.totalMem)}"
         )))
-        .put(section("Rete", net))
+        .put(rows("Rete", net))
 
     val loc = lastLocation(ctx)
-    sections.put(section("Posizione", when {
+    sections.put(rows("Posizione", when {
         !hasLocation(ctx) -> listOf("Stato" to "Permesso non concesso")
         loc == null -> listOf("Stato" to "In attesa del primo segnale")
         else -> listOf(
@@ -189,8 +183,8 @@ fun snapshot(ctx: Context): JSONObject {
             .map { (label(it.packageName) ?: it.packageName) to duration(it.totalTimeInForeground) }
             .ifEmpty { listOf("Stato" to "Nessun utilizzo oggi") }
     }
-    sections.put(section("Utilizzo di oggi", usage))
-    sections.put(section("App installate (${apps.size})",
+    sections.put(rows("Utilizzo di oggi", usage))
+    sections.put(rows("App installate (${apps.size})",
         listOf("Elenco" to apps.mapNotNull { label(it) }.sortedBy { it.lowercase() }.joinToString(", "))))
 
     Metrics.sample()

@@ -132,11 +132,9 @@ private fun ServerScreen(overview: JSONObject?, pageState: MutableState<String>,
         if (ServerService.running.value) start()
     }
     val fileAccess = remember(tick) { hasFileAccess(ctx) }
-    fun askFiles() {
-        if (Build.VERSION.SDK_INT >= 30) ctx.startActivity(
-            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + ctx.packageName))
-        ) else ask.launch(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE))
-    }
+    fun askFiles() = ctx.startActivity(
+        Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + ctx.packageName))
+    )
 
     var page by pageState
     BackHandler(page.isNotEmpty()) { page = "" }
@@ -213,7 +211,7 @@ private fun ServerScreen(overview: JSONObject?, pageState: MutableState<String>,
                         AppUpdate.openInstallPermission(ctx)
                     }
                     MLNavRow("Posizione e notifiche", if (location) "Posizione concessa" else "Da concedere") { permissions() }
-                    if (Build.VERSION.SDK_INT >= 29 && location) {
+                    if (location) {
                         MLNavRow("Posizione sempre", if (background) "Concessa" else "Scegli \"Consenti sempre\": serve con l'avvio automatico") {
                             askAlways.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                         }

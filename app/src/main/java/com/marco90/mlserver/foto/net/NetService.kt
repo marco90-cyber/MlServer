@@ -23,9 +23,6 @@ import com.marco90.mlserver.share.DavServer
 import com.marco90.mlserver.share.DlnaServer
 import com.marco90.mlserver.share.FolderTree
 import com.marco90.mlserver.share.PhoneTree
-import java.io.File
-import java.net.Inet4Address
-import java.net.NetworkInterface
 
 fun Net.start(ctx: Context) {
     // Durante lo spostamento sulla scheda SD il servizio resta spento

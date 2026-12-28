@@ -32,10 +32,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,21 +49,10 @@ import com.marco.mltheme.MLNavRow
 import com.marco.mltheme.MLSettingsScaffold
 import com.marco.mltheme.MLSwitchRow
 import com.marco90.mlserver.AppUpdate
+import com.marco90.mlserver.rememberUpdateTick
 import com.marco90.mlserver.foto.data.AppLog
 import com.marco90.mlserver.foto.data.AppSettings
-import com.marco90.mlserver.foto.data.uriFor
-
-/** Ricompone quando cambia lo stato del motore degli aggiornamenti. */
-@Composable
-private fun rememberUpdateTick(): Int {
-    var tick by remember { mutableIntStateOf(0) }
-    DisposableEffect(Unit) {
-        val l = AppUpdate.Listener { tick++ }
-        AppUpdate.addListener(l)
-        onDispose { AppUpdate.removeListener(l) }
-    }
-    return tick
-}
+import androidx.core.content.FileProvider
 
 private fun statusText(s: AppUpdate.State): String = when (s) {
     AppUpdate.State.Idle -> "Non ancora controllato"
@@ -146,7 +133,7 @@ private fun shareLog(ctx: android.content.Context) {
     try {
         val f = AppLog.exportFile(ctx)
         val i = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_STREAM, uriFor(ctx, f))
+            .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(ctx, ctx.packageName + ".fileprovider", f))
             .putExtra(Intent.EXTRA_SUBJECT, "Log di MlServer")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         ctx.startActivity(Intent.createChooser(i, "Condividi il log").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

@@ -21,7 +21,6 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.view.Display
-import android.view.WindowManager
 import java.io.ByteArrayOutputStream
 
 /** Mostra la conferma di Android per registrare lo schermo, poi avvia [ProjectionService]. */
@@ -80,8 +79,7 @@ class ProjectionService : Service() {
             return START_NOT_STICKY
         }
         val note = notification(this, "Schermo", "Schermo fluido attivo", "Lo schermo può essere visto da remoto")
-        if (Build.VERSION.SDK_INT >= 29) startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-        else startForeground(7, note)
+        startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
         if (projection != null) return START_NOT_STICKY
         runCatching {
             val manager = getSystemService(MediaProjectionManager::class.java)

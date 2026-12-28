@@ -29,11 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
@@ -83,7 +79,7 @@ import com.marco90.mlserver.foto.net.Tailscale
 import kotlinx.coroutines.delay
 
 @Composable
-fun ServerScreen(onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
+fun ServerScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val s = AppSettings.get(ctx)
     val cs = MaterialTheme.colorScheme
@@ -103,12 +99,11 @@ fun ServerScreen(onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = null)
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Indietro") }
             Text(
                 "Foto e file", style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f).padding(start = if (onBack != null) 0.dp else 16.dp)
+                modifier = Modifier.weight(1f)
             )
-            if (onSettings != null) IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Impostazioni") }
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp),
@@ -212,7 +207,7 @@ fun ServerScreen(onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = null)
             }
             if (s.netDlna) DlnaFoldersCard(s, !st.running)
             SdMoveCard(st.running)
-            TailscaleCard(tailscale, true, Modifier.padding(horizontal = 16.dp))
+            TailscaleCard(tailscale, Modifier.padding(horizontal = 16.dp))
             MLGroup("Server sempre attivo") {
                 MLSwitchRow("Riavvia all'accensione", "Se era acceso, riparte da solo", s.netAutoStart, icon = Icons.Outlined.Devices) { s.netAutoStart = it }
             }

@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInstaller
 import android.net.Uri
-import android.os.Build
 import android.os.Process
 import android.os.storage.StorageManager
 import android.provider.Settings
@@ -71,7 +70,7 @@ object Apps {
             message = "Installazione in corso"
             val result = PendingIntent.getBroadcast(
                 ctx, id, Intent(ctx, AppInstallReceiver::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
             )
             session.commit(result.intentSender)
         }

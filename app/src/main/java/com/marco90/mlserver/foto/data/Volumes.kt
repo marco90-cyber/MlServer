@@ -14,16 +14,12 @@ data class Volume(val name: String, val dir: File, val primary: Boolean) {
 object Volumes {
     private var app: Context? = null
 
-    /** Chiamata quando una memoria viene collegata o tolta. */
-    var onChange: () -> Unit = {}
-
     fun init(ctx: Context) {
         val c = ctx.applicationContext
         app = c
         c.getSystemService(StorageManager::class.java).registerStorageVolumeCallback(c.mainExecutor, object : StorageManager.StorageVolumeCallback() {
             override fun onStateChanged(volume: StorageVolume) {
                 AppLog.i("File", "Memoria ${volume.getDescription(c)}: ${volume.state}")
-                onChange()
             }
         })
     }
@@ -44,10 +40,4 @@ object Volumes {
     }
 
     fun extras(): List<Volume> = all().filter { !it.primary }
-
-    /** La memoria che contiene [f] (null se è fuori, es. cartelle di sistema). */
-    fun of(f: File): Volume? {
-        val p = f.absolutePath
-        return all().firstOrNull { p == it.dir.absolutePath || p.startsWith(it.dir.absolutePath + "/") }
-    }
 }

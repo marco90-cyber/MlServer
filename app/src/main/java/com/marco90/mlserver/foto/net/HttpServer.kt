@@ -7,7 +7,6 @@ import com.marco90.mlserver.foto.data.mimeOf
 import com.marco90.mlserver.foto.data.uniqueFile
 import fi.iki.elonen.NanoHTTPD
 import java.io.File
-import java.io.FileInputStream
 import java.net.URLEncoder
 
 /**

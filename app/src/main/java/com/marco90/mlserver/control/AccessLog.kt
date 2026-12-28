@@ -2,23 +2,15 @@ package com.marco90.mlserver.control
 
 import android.content.Context
 import org.json.JSONArray
-import org.json.JSONObject
 
 /** Chi si è collegato, quando e cosa ha fatto (ultime 200 voci, solo sul telefono). */
 object AccessLog {
-    private const val MAX = 200
+    private val log = Journal("log", 200)
     private val seen = HashMap<String, Long>()
 
-    @Synchronized
-    fun all(ctx: Context): JSONArray = JSONArray(prefs(ctx).getString("log", "[]"))
+    fun all(ctx: Context): JSONArray = log.all(ctx)
 
-    @Synchronized
-    fun add(ctx: Context, ip: String, text: String) {
-        val old = all(ctx)
-        val list = (0 until old.length()).map { old.getJSONObject(it) }.takeLast(MAX - 1) +
-            JSONObject().put("time", System.currentTimeMillis()).put("ip", ip).put("text", text)
-        prefs(ctx).edit().putString("log", JSONArray(list).toString()).apply()
-    }
+    fun add(ctx: Context, ip: String, text: String) = log.add(ctx, text, ip)
 
     @Synchronized
     fun request(ctx: Context, ip: String, method: String, path: String, query: Map<String, String>, ok: Boolean) {

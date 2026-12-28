@@ -28,17 +28,23 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 
-/** Da mettere una volta nella radice dell'interfaccia: mostra la finestra quando si chiama [AppUpdate.open]. */
+/** Ricompone quando cambia lo stato del motore degli aggiornamenti. */
 @Composable
-fun AppUpdateHost() {
+fun rememberUpdateTick(): Int {
     var tick by remember { mutableIntStateOf(0) }
     DisposableEffect(Unit) {
         val l = AppUpdate.Listener { tick++ }
         AppUpdate.addListener(l)
         onDispose { AppUpdate.removeListener(l) }
     }
+    return tick
+}
+
+/** Da mettere una volta nella radice dell'interfaccia: mostra la finestra quando si chiama [AppUpdate.open]. */
+@Composable
+fun AppUpdateHost() {
     // "tick" fa ricomporre a ogni cambio di stato del motore
-    if (tick >= 0 && AppUpdate.visible) AppUpdateDialog(AppUpdate.state)
+    if (rememberUpdateTick() >= 0 && AppUpdate.visible) AppUpdateDialog(AppUpdate.state)
 }
 
 @Composable

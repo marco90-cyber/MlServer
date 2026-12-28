@@ -8,7 +8,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Point
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -53,7 +52,6 @@ class ScreenService : AccessibilityService() {
     /** Schermata ridotta in JPEG; Android ne concede circa tre al secondo. */
     @Synchronized
     fun frame(): ByteArray? {
-        if (Build.VERSION.SDK_INT < 30) return null
         // si aspetta invece di rimandare la schermata già data
         val wait = lastAt + 340 - SystemClock.elapsedRealtime()
         if (wait > 0) Thread.sleep(wait)
@@ -134,7 +132,6 @@ object ScreenApi {
 
     fun handle(ctx: Context, r: Request): Response {
         if (!prefs(ctx).getBoolean("screen", false)) return Response.text(403, "Schermo da remoto spento sul telefono")
-        if (Build.VERSION.SDK_INT < 30) return Response.text(403, "Serve Android 11 o successivo")
         val service = ScreenService.instance ?: return Response.text(403, "Sul telefono attiva MlServer in Accessibilità")
         fun num(name: String) = r.query[name]?.toFloatOrNull() ?: 0f
         fun done(ok: Boolean) = if (ok) Response.text(200, "ok") else Response.text(409, "Non riuscito")
@@ -157,8 +154,7 @@ object ScreenApi {
                         "notifications" -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS
                         "quick" -> AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
                         "power" -> AccessibilityService.GLOBAL_ACTION_POWER_DIALOG
-                        "lock" -> if (Build.VERSION.SDK_INT >= 28) AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
-                            else return Response.text(404, "Serve Android 9")
+                        "lock" -> AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
                         else -> return Response.text(404, "Tasto sconosciuto")
                     }
                 )

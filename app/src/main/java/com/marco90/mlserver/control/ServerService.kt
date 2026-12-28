@@ -255,10 +255,10 @@ class ServerService : Service() {
         val note = notification(this, "Accesso remoto", "MlServer attivo", "Questo telefono è visibile con la chiave di accesso")
         var type = 0
         if (Build.VERSION.SDK_INT >= 34) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        if (Build.VERSION.SDK_INT >= 29 && withLocation) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-        if (Build.VERSION.SDK_INT >= 30 && withCamera) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-        if (Build.VERSION.SDK_INT >= 30 && withMic) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        if (Build.VERSION.SDK_INT >= 29 && type != 0) startForeground(1, note, type) else startForeground(1, note)
+        if (withLocation) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        if (withCamera) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+        if (withMic) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        if (type != 0) startForeground(1, note, type) else startForeground(1, note)
     }
 
     @SuppressLint("WakelockTimeout")

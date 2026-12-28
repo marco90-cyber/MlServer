@@ -4,14 +4,12 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.ImageFormat
-import android.graphics.Rect
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
 import android.media.ImageReader
-import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -97,8 +95,7 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
 
     private fun maxZoom(info: CameraCharacteristics): Float = maxOf(
         1f,
-        if (Build.VERSION.SDK_INT >= 30) info.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)?.upper ?: 1f
-        else info.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
+        info.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)?.upper ?: 1f
     )
 
     /** Distanza minima di messa a fuoco in diottrie; 0 se il fuoco è fisso. */
@@ -107,14 +104,7 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
     /** Mette zoom, esposizione e fuoco scelti nella richiesta di scatto. */
     private fun tune(info: CameraCharacteristics, request: CaptureRequest.Builder) {
         val z = zoom.coerceIn(1f, maxZoom(info))
-        if (Build.VERSION.SDK_INT >= 30) request.set(CaptureRequest.CONTROL_ZOOM_RATIO, z)
-        else info.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)?.let { area ->
-            val w = (area.width() / z).toInt()
-            val h = (area.height() / z).toInt()
-            val x = (area.width() - w) / 2
-            val y = (area.height() - h) / 2
-            request.set(CaptureRequest.SCALER_CROP_REGION, Rect(x, y, x + w, y + h))
-        }
+        request.set(CaptureRequest.CONTROL_ZOOM_RATIO, z)
         if (nearest(info) > 0f) {
             if (focus < 0f) request.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
             else {

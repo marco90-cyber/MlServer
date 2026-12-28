@@ -8,7 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.os.Build
 import org.json.JSONObject
 import java.io.File
 
@@ -28,7 +27,6 @@ object RemoteUpdate {
     /** Restituisce il motivo se non si può fare, altrimenti avvia e restituisce null. */
     @Synchronized
     fun start(ctx: Context): String? {
-        if (Build.VERSION.SDK_INT < 31) return "Serve Android 12 o successivo"
         if (!AppUpdate.canInstall(ctx)) return "Sul telefono va permesso a MlServer di installare app (Impostazioni, Permessi)"
         if (busy) return null
         busy = true
@@ -64,7 +62,6 @@ object RemoteUpdate {
     }
 
     private fun install(ctx: Context, apk: File) {
-        if (Build.VERSION.SDK_INT < 31) return
         message = "Installo: il server si riavvia tra poco"
         // il server deve ripartire anche se l'avvio automatico è spento
         prefs(ctx).edit().putBoolean("restart", true).commit()

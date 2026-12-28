@@ -4,10 +4,10 @@
  */
 package com.marco90.mlserver.control
 
-import android.Manifest
 import android.content.Context
-import android.os.Build
 import android.os.Environment
+import com.marco90.mlserver.foto.data.uniqueFile
+import com.marco90.mlserver.foto.net.WebFiles
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -25,9 +25,7 @@ import java.nio.file.attribute.BasicFileAttributes
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-fun hasFileAccess(ctx: Context) =
-    if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
-    else granted(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+fun hasFileAccess(ctx: Context) = Environment.isExternalStorageManager()
 
 /** La memoria del telefono vista dal browser: niente può uscire dalla cartella principale. */
 class FileBrowser(private val ctx: Context) {
@@ -60,7 +58,8 @@ class FileBrowser(private val ctx: Context) {
             }
             "DELETE" to "" ->
                 if (f == base) Response.text(403, "La cartella principale non si elimina")
-                else { deleteTree(f.toPath()); Response.text(200, "ok") }
+                else if (!Files.exists(f.toPath(), LinkOption.NOFOLLOW_LINKS)) Response.text(404, "Niente da eliminare")
+                else { WebFiles.deleteTree(f.toPath()); Response.text(200, "ok") }
             else -> Response.text(404, "Non trovato")
         }
     }
@@ -159,12 +158,7 @@ class FileBrowser(private val ctx: Context) {
         try {
             val complete = part.outputStream().use { r.input.copyExactly(it, r.length) }
             if (!complete) return Response.text(400, "Trasferimento interrotto")
-            var dest = target
-            var n = 1
-            while (dest.exists()) {
-                val ext = if (target.extension.isEmpty()) "" else "." + target.extension
-                dest = File(parent, "${target.nameWithoutExtension} (${n++})$ext")
-            }
+            val dest = uniqueFile(parent, target.name)
             if (!part.renameTo(dest)) return Response.text(500, "File non salvato")
             return Response.text(200, "ok")
         } finally {
@@ -182,19 +176,5 @@ class FileBrowser(private val ctx: Context) {
             left -= n
         }
         return true
-    }
-
-    /** Elimina senza seguire i collegamenti. */
-    private fun deleteTree(path: Path) {
-        Files.walkFileTree(path, object : SimpleFileVisitor<Path>() {
-            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                Files.delete(file)
-                return FileVisitResult.CONTINUE
-            }
-            override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
-                Files.delete(dir)
-                return FileVisitResult.CONTINUE
-            }
-        })
     }
 }

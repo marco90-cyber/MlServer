@@ -164,9 +164,7 @@ private fun CategoryTile(
             val spark = tile?.optJSONArray("spark")
             if (spark != null) Spark(p, spark, tile.optDouble("max", 0.0))
             else if (tile != null) {
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(p.track)) {
-                    Spacer(Modifier.fillMaxHeight().fillMaxWidth(tile.optInt("percent") / 100f).clip(CircleShape).background(p.accent))
-                }
+                Bar(p, tile.optInt("percent"), p.accent)
             }
             if (tile != null) Spacer(Modifier.height(10.dp))
             Text(c.note, color = p.muted, fontSize = 11.sp, lineHeight = 14.sp)
@@ -201,13 +199,17 @@ private fun Tile(p: Palette, t: JSONObject, modifier: Modifier) {
         val spark = t.optJSONArray("spark")
         if (spark != null) Spark(p, spark, t.optDouble("max", 0.0))
         else {
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(p.track)) {
-                Spacer(Modifier.fillMaxHeight().fillMaxWidth(t.optInt("percent") / 100f)
-                    .clip(CircleShape).background(if (t.optBoolean("warn")) p.warn else p.accent))
-            }
+            Bar(p, t.optInt("percent"), if (t.optBoolean("warn")) p.warn else p.accent)
         }
         Spacer(Modifier.height(10.dp))
         Text(t.getString("note"), color = p.muted, fontSize = 11.sp, lineHeight = 14.sp)
+    }
+}
+
+@Composable
+private fun Bar(p: Palette, percent: Int, color: Color) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(p.track)) {
+        Spacer(Modifier.fillMaxHeight().fillMaxWidth(percent / 100f).clip(CircleShape).background(color))
     }
 }
 

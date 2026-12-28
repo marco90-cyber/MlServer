@@ -3,7 +3,6 @@ package com.marco90.mlserver.control
 import android.annotation.SuppressLint
 import android.app.usage.NetworkStatsManager
 import android.content.Context
-import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -11,7 +10,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
 import android.net.wifi.WifiManager
-import android.os.Build
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
@@ -30,10 +28,10 @@ class Journal(private val name: String, private val max: Int = 100) {
     fun all(ctx: Context): JSONArray = JSONArray(prefs(ctx).getString(name, "[]"))
 
     @Synchronized
-    fun add(ctx: Context, text: String) {
+    fun add(ctx: Context, text: String, ip: String? = null) {
         val old = all(ctx)
         val list = (0 until old.length()).map { old.getJSONObject(it) }.takeLast(max - 1) +
-            JSONObject().put("time", System.currentTimeMillis()).put("text", text)
+            JSONObject().put("time", System.currentTimeMillis()).putOpt("ip", ip).put("text", text)
         prefs(ctx).edit().putString(name, JSONArray(list).toString()).apply()
     }
 }
@@ -101,7 +99,7 @@ class NetWatch(private val ctx: Context) {
     fun start() {
         type = transport(connectivity.getNetworkCapabilities(connectivity.activeNetwork))
         runCatching { connectivity.registerDefaultNetworkCallback(callback) }
-        if (Build.VERSION.SDK_INT >= 31) runCatching {
+        runCatching {
             val listener = object : TelephonyCallback(), TelephonyCallback.DisplayInfoListener {
                 override fun onDisplayInfoChanged(info: TelephonyDisplayInfo) {
                     fiveG = when (info.overrideNetworkType) {
@@ -118,7 +116,7 @@ class NetWatch(private val ctx: Context) {
 
     fun stop() {
         runCatching { connectivity.unregisterNetworkCallback(callback) }
-        if (Build.VERSION.SDK_INT >= 31) runCatching {
+        runCatching {
             (display as? TelephonyCallback)?.let { phone.unregisterTelephonyCallback(it) }
         }
     }
@@ -140,9 +138,8 @@ object Net {
             }
         }.getOrDefault(missing)
         val signal = runCatching {
-            if (Build.VERSION.SDK_INT < 28) return@runCatching missing
             val s = t.signalStrength ?: return@runCatching missing
-            val dbm = if (Build.VERSION.SDK_INT >= 29) s.cellSignalStrengths.firstOrNull()?.dbm else null
+            val dbm = s.cellSignalStrengths.firstOrNull()?.dbm
             "${s.level} di 4" + (if (dbm != null) " ($dbm dBm)" else "")
         }.getOrDefault(missing)
         return listOf(
@@ -200,7 +197,7 @@ object Net {
             "Dall'accensione, rete mobile" to "↓ ${bytesText(TrafficStats.getMobileRxBytes())}  ↑ ${bytesText(TrafficStats.getMobileTxBytes())}",
             "Dall'accensione, totale" to "↓ ${bytesText(TrafficStats.getTotalRxBytes())}  ↑ ${bytesText(TrafficStats.getTotalTxBytes())}"
         )
-        if (Build.VERSION.SDK_INT < 29 || !hasUsageAccess(ctx)) {
+        if (!hasUsageAccess(ctx)) {
             list += "Oggi e mese" to "Serve il permesso \"Utilizzo delle app\""
             return list
         }

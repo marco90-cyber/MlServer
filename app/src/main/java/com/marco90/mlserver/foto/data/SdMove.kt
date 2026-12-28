@@ -47,13 +47,11 @@ object SdMove {
         var undated = 0
         files.forEachIndexed { i, f ->
             state.value = MoveState(running = true, done = i, total = files.size)
-            var target = File(to, f.relativeTo(from).path)
-            target.parentFile?.mkdirs()
-            // Stesso nome ma contenuto diverso: si tengono entrambi
-            var n = 1
-            while (target.exists() && !sameContent(f, target)) {
-                target = File(target.parentFile, "${f.nameWithoutExtension} (${n++})" + if (f.extension.isEmpty()) "" else ".${f.extension}")
-            }
+            val wanted = File(to, f.relativeTo(from).path)
+            val folder = wanted.parentFile!!
+            folder.mkdirs()
+            // Stesso nome ma contenuto diverso: si tengono entrambi; se è identico non si ricopia
+            val target = File(folder, freeName(wanted.name) { name -> File(folder, name).let { it.exists() && !sameContent(f, it) } })
             if (!target.exists()) {
                 val part = File(target.path + ".part")
                 try {

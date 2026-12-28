@@ -46,15 +46,6 @@ object Tailscale {
         }
     }
 
-    /** Come [requestConnect], ma aspetta (al massimo 8 secondi) che la VPN sia su. Non usare sul thread principale. */
-    fun connectAndWait(ctx: Context) {
-        if (address() != null || !requestConnect(ctx)) return
-        repeat(16) {
-            if (address() != null) return
-            Thread.sleep(500)
-        }
-    }
-
     /** Apre Tailscale, o la sua pagina di installazione. */
     fun open(ctx: Context) {
         val intent = ctx.packageManager.getLaunchIntentForPackage(PACKAGE)
