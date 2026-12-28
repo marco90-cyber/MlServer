@@ -43,7 +43,9 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +75,7 @@ import com.marco.mltheme.LocalPrefEnabled
 import com.marco.mltheme.MLGroup
 import com.marco.mltheme.MLSwitchRow
 import com.marco90.mlserver.foto.data.AppSettings
+import com.marco90.mlserver.foto.data.SdMove
 import com.marco90.mlserver.foto.net.Net
 import com.marco90.mlserver.foto.net.start
 import com.marco90.mlserver.foto.net.stop
@@ -192,6 +195,7 @@ fun ServerScreen(onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = null)
                     MLSwitchRow("Sola lettura", "Gli altri possono solo scaricare", s.netReadOnly, icon = Icons.Outlined.Lock) { if (editable) s.netReadOnly = it }
                 }
             }
+            SdMoveCard(st.running)
             TailscaleCard(tailscale, true, Modifier.padding(horizontal = 16.dp))
             MLGroup("Server sempre attivo") {
                 MLSwitchRow("Riavvia all'accensione", "Se era acceso, riparte da solo", s.netAutoStart, icon = Icons.Outlined.Devices) { s.netAutoStart = it }
@@ -217,6 +221,37 @@ fun ServerScreen(onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = null)
 
         }
     }
+}
+
+/** Sposta il backup delle foto dalla memoria principale alla scheda SD (solo a servizio spento). */
+@Composable
+private fun SdMoveCard(serverRunning: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    val move by SdMove.state.collectAsStateWithLifecycle()
+    val sd = remember(move, serverRunning) { SdMove.sdCard() }
+    val hasBackup = remember(move, serverRunning) { SdMove.source.isDirectory }
+    var confirm by remember { mutableStateOf(false) }
+    if (sd == null || (!hasBackup && !move.running && move.message == null)) return
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { confirm = true }, enabled = hasBackup && !serverRunning && !move.running, modifier = Modifier.fillMaxWidth()) {
+            Text(if (move.running) "Spostamento ${move.done}/${move.total}…" else "Sposta su SD")
+        }
+        Text(
+            move.message ?: when {
+                move.running -> "Tieni l'app aperta e non avviare il servizio."
+                serverRunning -> "Arresta il servizio per spostare il backup sulla scheda SD."
+                else -> "Sposta la cartella Backup dalla memoria principale a ${sd.name}, mantenendo le date."
+            },
+            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant
+        )
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Sposta su SD") },
+        text = { Text("La cartella Backup viene spostata su ${sd.name}. Dopo, in MLFoto scegli la cartella sulla scheda come destinazione del backup.") },
+        confirmButton = { TextButton(onClick = { confirm = false; SdMove.start() }) { Text("Sposta") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annulla") } }
+    )
 }
 
 /** Riga con etichetta e valore: toccandola il valore viene copiato (indirizzi, nome utente, password). */

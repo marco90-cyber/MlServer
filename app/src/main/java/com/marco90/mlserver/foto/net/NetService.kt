@@ -24,6 +24,8 @@ import java.net.Inet4Address
 import java.net.NetworkInterface
 
 fun Net.start(ctx: Context) {
+    // Durante lo spostamento sulla scheda SD il servizio resta spento
+    if (com.marco90.mlserver.foto.data.SdMove.state.value.running) return
     ContextCompat.startForegroundService(ctx, Intent(ctx, NetService::class.java).setAction(NetService.ACTION_START))
 }
 
