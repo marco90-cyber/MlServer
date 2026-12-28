@@ -12,7 +12,7 @@ I server nuovi che serviranno si aggiungono a questa app.
   Windows di norma non scarica file oltre circa 50 MB da un disco WebDAV (valore `FileSizeLimitInBytes`
   del servizio WebClient).
 - **Musica e video (DLNA)**: TV e VLC trovano il server da soli (porta 6238). DLNA non ha password: è spento
-  di default e risponde solo alla rete locale.
+  di default, risponde solo alla rete locale e mostra solo le cartelle scelte nell'app (all'inizio `Music` e `Movies`).
 - **Controllo remoto**: stato del telefono, rete, file, fotocamera, microfono, schermo, app, sorveglianza.
   Si usa da [MLControl](https://github.com/marco90-cyber/Mlcontrol) o dal browser (porta 8765, con chiave).
   Dal browser, «Foto e galleria» apre anche foto e file, senza un secondo accesso.

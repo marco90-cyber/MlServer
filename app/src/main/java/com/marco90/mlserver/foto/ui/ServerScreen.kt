@@ -210,6 +210,7 @@ fun ServerScreen(onBack: (() -> Unit)? = null, onSettings: (() -> Unit)? = null)
                     MLSwitchRow("Sola lettura", "Gli altri possono solo scaricare", s.netReadOnly, icon = Icons.Outlined.Lock) { if (editable) s.netReadOnly = it }
                 }
             }
+            if (s.netDlna) DlnaFoldersCard(s, !st.running)
             SdMoveCard(st.running)
             TailscaleCard(tailscale, true, Modifier.padding(horizontal = 16.dp))
             MLGroup("Server sempre attivo") {

@@ -34,6 +34,8 @@ class AppSettings private constructor(ctx: Context) {
     // FTP e browser sono alternativi: si sceglie uno dei due
     var netDav by bool("net_dav", false)
     var netDlna by bool("net_dlna", false)
+    /** Cartelle che la TV può vedere, una per riga. */
+    var netDlnaFolders by str("net_dlna_folders", "Music\nMovies")
     /** Identifica il server DLNA: la TV lo riconosce anche dopo un riavvio. */
     var dlnaId by str("dlna_id", "")
     var netFtp by bool("net_ftp", true)

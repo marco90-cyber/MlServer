@@ -21,6 +21,7 @@ import com.marco90.mlserver.foto.data.formatSize
 import com.marco90.mlserver.foto.data.ROOT
 import com.marco90.mlserver.share.DavServer
 import com.marco90.mlserver.share.DlnaServer
+import com.marco90.mlserver.share.FolderTree
 import com.marco90.mlserver.share.PhoneTree
 import java.io.File
 import java.net.Inet4Address
@@ -134,7 +135,7 @@ class NetService : Service() {
             if (s.dlnaId.isEmpty()) s.dlnaId = java.util.UUID.randomUUID().toString()
             multicastLock = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
                 .createMulticastLock("MlServer:dlna").apply { acquire() }
-            dlna = DlnaServer(s.netPort + 3, tree, "MlServer (${Build.MODEL})", s.dlnaId).also { it.start() }
+            dlna = DlnaServer(s.netPort + 3, FolderTree(tree, s.netDlnaFolders.lines()), "MlServer (${Build.MODEL})", s.dlnaId).also { it.start() }
         } catch (e: Exception) {
             dlna = null
             error = (error?.plus("\n") ?: "") + "Musica e video: non avviato (${e.message})"
