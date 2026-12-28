@@ -71,9 +71,9 @@ fun PermissionsScreen(done: () -> Unit) {
         val first = !prefs(ctx).getBoolean("setupDone", false)
         mutableStateOf(all.map { it.id }.filter {
             when {
-                it == "mic" -> false
+                it == "mic" -> !first && prefs(ctx).getBoolean("mic", false)
                 // riaprendo la pagina non si riaccende quello che è stato spento
-                !first && (it == "apps" || it == "screen") -> prefs(ctx).getBoolean(it, false)
+                !first && it in listOf("camera", "files", "apps", "screen") -> prefs(ctx).getBoolean(it, false)
                 else -> true
             }
         }.joinToString(","))
@@ -143,7 +143,7 @@ fun PermissionsScreen(done: () -> Unit) {
     /** Chiede i permessi elencati, nell'ordine giusto. */
     fun request(ids: List<String>) {
         val pages = listOf("always", "files", "usage", "battery", "install", "overlay", "screen")
-        queue = (listOf("runtime") + pages.filter { it in ids }).joinToString(",")
+        queue = (listOf("runtime") + pages.filter { it in ids || (it == "files" && !Environment.isExternalStorageManager()) }).joinToString(",")
         step = 0
     }
 
