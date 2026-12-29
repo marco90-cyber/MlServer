@@ -3,12 +3,17 @@ package com.marco90.mlserver.control
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapRegionDecoder
 import android.graphics.ImageFormat
+import android.graphics.Rect
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
@@ -17,6 +22,7 @@ import android.util.Size
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import kotlin.math.abs
 
 fun hasCamera(ctx: Context) = granted(ctx, Manifest.permission.CAMERA)
 
@@ -49,6 +55,30 @@ internal fun oriented(jpeg: ByteArray, degrees: Int): ByteArray {
     return out.toByteArray()
 }
 
+/** Parte dell'immagine da mostrare: centro (0 = in mezzo) e lato, come frazioni del fotogramma. */
+internal class Crop(val x: Float, val y: Float, val side: Float) {
+    fun rect(width: Int, height: Int): Rect {
+        val w = (width * side).toInt().coerceIn(1, width)
+        val h = (height * side).toInt().coerceIn(1, height)
+        val left = (width * (0.5f + x) - w / 2f).toInt().coerceIn(0, width - w)
+        val top = (height * (0.5f + y) - h / 2f).toInt().coerceIn(0, height - h)
+        return Rect(left, top, left + w, top + h)
+    }
+}
+
+/**
+ * Lo zoom della fotocamera è sempre centrato: per inquadrare un punto spostato si usa
+ * lo zoom più alto che lo contiene ancora, poi si ritaglia. Null se non c'è niente da ritagliare.
+ */
+internal fun aim(zoom: Float, panX: Float, panY: Float): Pair<Float, Crop?> {
+    val limit = 0.5f - 0.5f / zoom
+    val x = panX.coerceIn(-limit, limit)
+    val y = panY.coerceIn(-limit, limit)
+    if (abs(x) < 0.002f && abs(y) < 0.002f) return zoom to null
+    val wide = (0.5f / (maxOf(abs(x), abs(y)) + 0.5f / zoom)).coerceIn(1f, zoom)
+    return wide to Crop(x * wide, y * wide, wide / zoom)
+}
+
 /** Fotocamera accesa solo mentre qualcuno guarda: si chiude dopo 5 secondi senza richieste. */
 class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) {
     private val manager = ctx.getSystemService(CameraManager::class.java)
@@ -63,6 +93,11 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
     private var exposure = 0
     private var torch = false
     private var focus = -1f // -1: automatico, 0..1: da lontano a vicino
+    private var panX = 0f // centro dell'inquadratura, -0.5..0.5 nel verso del sensore
+    private var panY = 0f
+    private var size = Size(640, 480)
+    private var hardwareCrop = false // la fotocamera sa ritagliare fuori dal centro
+    private val crops = LinkedHashMap<Long, Crop>() // ritagli da fare qui, per istante di scatto
     private var session = 0
     @Volatile private var latest: ByteArray? = null
     @Volatile private var sent: ByteArray? = null
@@ -75,7 +110,7 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
     /** Un fotogramma per la sorveglianza, con le regolazioni di base. */
     fun grab(id: String): ByteArray? {
         if (id !in manager.cameraIdList) return null
-        adjust(1f, 0, -1f, false)
+        adjust(1f, 0, -1f, false, 0f, 0f)
         return frame(id)
     }
 
@@ -99,7 +134,8 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
                 val id = r.query["id"].orEmpty()
                 if (id !in manager.cameraIdList) return Response.text(404, "Fotocamera non trovata")
                 viewed = SystemClock.elapsedRealtime()
-                adjust(r.query["zoom"]?.toFloatOrNull() ?: 1f, r.query["ev"]?.toIntOrNull() ?: 0, r.query["focus"]?.toFloatOrNull() ?: -1f, r.query["torch"] == "1")
+                adjust(r.query["zoom"]?.toFloatOrNull() ?: 1f, r.query["ev"]?.toIntOrNull() ?: 0, r.query["focus"]?.toFloatOrNull() ?: -1f, r.query["torch"] == "1",
+                    r.query["x"]?.toFloatOrNull() ?: 0f, r.query["y"]?.toFloatOrNull() ?: 0f)
                 val jpeg = frame(id) ?: return Response.text(503, "Fotocamera non disponibile")
                 Response(200, "image/jpeg", emptyMap(), jpeg)
             }
@@ -137,7 +173,19 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
     /** Mette zoom, esposizione e fuoco scelti nella richiesta di scatto. */
     private fun tune(info: CameraCharacteristics, request: CaptureRequest.Builder) {
         val z = zoom.coerceIn(1f, maxZoom(info))
-        request.set(CaptureRequest.CONTROL_ZOOM_RATIO, z)
+        val (ratio, crop) = aim(z, panX, panY)
+        request.set(CaptureRequest.CONTROL_ZOOM_RATIO, ratio)
+        info.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)?.let { array ->
+            val full = Rect(0, 0, array.width(), array.height())
+            if (crop != null && hardwareCrop) {
+                // la parte di sensore con le stesse proporzioni dell'immagine
+                val w = minOf(full.width(), full.height() * size.width / size.height)
+                val h = minOf(full.height(), full.width() * size.height / size.width)
+                val part = crop.rect(w, h).apply { offset((full.width() - w) / 2, (full.height() - h) / 2) }
+                request.set(CaptureRequest.SCALER_CROP_REGION, part)
+            } else request.set(CaptureRequest.SCALER_CROP_REGION, full)
+        }
+        request.setTag(if (hardwareCrop) null else crop)
         if (hasTorch(info)) request.set(
             CaptureRequest.FLASH_MODE, if (torch) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF
         )
@@ -153,19 +201,56 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
         }
     }
 
+    private val shots = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureStarted(s: CameraCaptureSession, request: CaptureRequest, timestamp: Long, frameNumber: Long) {
+            (request.tag as? Crop)?.let { crops[timestamp] = it }
+            while (crops.size > 30) crops.remove(crops.keys.first())
+        }
+
+        /** Se la fotocamera ignora il ritaglio chiesto, da qui in poi lo fa il server. */
+        override fun onCaptureCompleted(s: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
+            if (!hardwareCrop) return
+            val asked = request.get(CaptureRequest.SCALER_CROP_REGION) ?: return
+            val got = result.get(CaptureResult.SCALER_CROP_REGION) ?: return
+            val gap = asked.width() / 10 + 16
+            if (abs(asked.centerX() - got.centerX()) <= gap && abs(asked.centerY() - got.centerY()) <= gap && abs(asked.width() - got.width()) <= gap) return
+            synchronized(this@Camera) {
+                if (s !== capture) return
+                hardwareCrop = false
+                refresh()
+            }
+        }
+    }
+
+    /** Ritaglia il JPEG quando la fotocamera non sa farlo da sola. */
+    private fun cut(jpeg: ByteArray, crop: Crop): ByteArray = runCatching {
+        @Suppress("DEPRECATION")
+        val decoder = BitmapRegionDecoder.newInstance(jpeg, 0, jpeg.size, false)!!
+        val part = decoder.decodeRegion(crop.rect(decoder.width, decoder.height), null)
+        decoder.recycle()
+        ByteArrayOutputStream().also { part.compress(Bitmap.CompressFormat.JPEG, 80, it); part.recycle() }.toByteArray()
+    }.getOrDefault(jpeg)
+
     @Synchronized
-    private fun adjust(newZoom: Float, newExposure: Int, newFocus: Float, newTorch: Boolean) {
-        if (newZoom == zoom && newExposure == exposure && newFocus == focus && newTorch == torch) return
+    private fun adjust(newZoom: Float, newExposure: Int, newFocus: Float, newTorch: Boolean, newX: Float, newY: Float) {
+        if (newZoom == zoom && newExposure == exposure && newFocus == focus && newTorch == torch && newX == panX && newY == panY) return
+        panX = newX
+        panY = newY
         torch = newTorch
         focus = newFocus
         zoom = newZoom
         exposure = newExposure
+        refresh()
+    }
+
+    /** Applica le regolazioni alla fotocamera già accesa. */
+    private fun refresh() {
         val request = builder ?: return
         val session = capture ?: return
         val id = current ?: return
         runCatching {
             tune(manager.getCameraCharacteristics(id), request)
-            session.setRepeatingRequest(request.build(), null, handler)
+            session.setRepeatingRequest(request.build(), shots, handler)
         }
     }
 
@@ -189,8 +274,9 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
         runCatching {
             val info = manager.getCameraCharacteristics(id)
             val sizes = info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(ImageFormat.JPEG)
-            val size = sizes.filter { it.width <= 1280 }.maxByOrNull { it.width * it.height }
+            size = sizes.filter { it.width <= 1280 }.maxByOrNull { it.width * it.height }
                 ?: sizes.minByOrNull { it.width * it.height } ?: Size(640, 480)
+            hardwareCrop = info.get(CameraCharacteristics.SCALER_CROPPING_TYPE) == CameraCharacteristics.SCALER_CROPPING_TYPE_FREEFORM
             val orientation = info.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
             val images = ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, 2)
             images.setOnImageAvailableListener({ source ->
@@ -198,7 +284,10 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
                     source.acquireLatestImage()?.use { image ->
                         val buffer = image.planes[0].buffer
                         val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
-                        if (mine == session) latest = oriented(bytes, orientation)
+                        if (mine == session) {
+                            val crop = crops.remove(image.timestamp)
+                            latest = oriented(if (crop == null) bytes else cut(bytes, crop), orientation)
+                        }
                     }
                 }
             }, handler)
@@ -224,7 +313,7 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
                                     synchronized(this@Camera) {
                                         if (mine != session) return
                                         capture = s
-                                        runCatching { s.setRepeatingRequest(request.build(), null, handler) }
+                                        runCatching { s.setRepeatingRequest(request.build(), shots, handler) }
                                     }
                                 }
                                 override fun onConfigureFailed(s: CameraCaptureSession) = close()
