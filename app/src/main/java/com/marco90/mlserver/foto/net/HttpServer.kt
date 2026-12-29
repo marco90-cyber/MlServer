@@ -43,7 +43,7 @@ class HttpServer(
     override fun serve(session: IHTTPSession): Response {
         if (!authorized(session)) {
             return newFixedLengthResponse(Response.Status.UNAUTHORIZED, "text/plain", "Nome utente e password richiesti").apply {
-                addHeader("WWW-Authenticate", "Basic realm=\"MLFileManager\", charset=\"UTF-8\"")
+                addHeader("WWW-Authenticate", "Basic realm=\"MlServer\", charset=\"UTF-8\"")
             }
         }
         session.remoteIpAddress?.let { seen[it] = System.currentTimeMillis() }

@@ -54,7 +54,7 @@ object WebGallery {
         cache.get(key)?.let { return it }
         slots.acquire()
         return try {
-            val size = Size(320, 320)
+            val size = Size(480, 480)
             val bitmap = if (f.extension.lowercase() in VIDEOS) ThumbnailUtils.createVideoThumbnail(f, size, null)
             else ThumbnailUtils.createImageThumbnail(f, size, null)
             val bytes = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()

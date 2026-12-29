@@ -4,13 +4,14 @@
   Pagina File derivata dal pannello web di Homedroid (app/src/main/assets/dashboard.html, commit 8098b38),
   https://github.com/sudiptacmd/homedroid - di Sudipta Goswami, GPL-3.0.
   Modificata per MLFileManager il 23 dicembre 2026.
+  Galleria con menu laterale e linea del tempo aggiunta per MlServer il 29 dicembre 2026.
 -->
 <html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>MLFileManager</title>
+<title>MlServer · Foto</title>
 <script>document.documentElement.dataset.skin = matchMedia('(prefers-color-scheme: dark)').matches ? 'homedroid-dark' : 'homedroid-light';</script>
 <style>
 /* Design tokens. Colour tokens come from the active theme (see Themes below); the rest follow the Customize panel. */
@@ -59,9 +60,6 @@ html[data-role="viewer"] [data-nodewrap], html[data-role="viewer"] #commandOpen 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
 main { margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 48px; max-width: 1180px; width: 100%; }
-.page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
-.page-head h1 { font-size: calc(22px * var(--fs)); line-height: 1.2; margin: 0; letter-spacing: -.02em; font-weight: 650; }
-.page-head .sub { color: var(--muted); font-size: calc(13px * var(--fs)); margin-top: 2px; }
 /* Building blocks */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); min-width: 0; }
 .pad { padding: 16px; }
@@ -183,28 +181,79 @@ dialog[open] { animation: pop .14s var(--ease); }
 .dlg-body { padding: 0 24px; gap: 16px; }
 .dlg-foot { padding: 24px; }
 dialog { border-radius: var(--radius-lg); }
-@media (max-width: 640px) { main { padding: 18px 12px 32px; } .crumbs a, .fname a { min-height: 44px; display: inline-flex; align-items: center; } .ftable .acts { opacity: 1; } }
-/* Galleria */
-.tabs { display: flex; gap: 4px; margin-left: auto; background: var(--code); padding: 4px; border-radius: 99px; }
-.tabs button { border: 0; background: none; border-radius: 99px; padding: 8px 20px; cursor: pointer; font-weight: 600; }
-.tabs button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-body.photos .files { display: none !important; }
-.ghead { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-.ghead select { width: auto; max-width: 100%; }
-.gday { margin: 24px 0 8px; font-size: calc(16px * var(--fs)); }
-.ggrid { display: grid; gap: 3px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-@media (max-width: 640px) { .ggrid { grid-template-columns: repeat(3, 1fr); } }
-.gcell { position: relative; aspect-ratio: 1; border: 0; padding: 0; background: var(--code); cursor: pointer; overflow: hidden; }
-.gcell img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s; }
-.gcell:hover img { transform: scale(1.04); }
-.gcell.video::after { content: "▶"; position: absolute; right: 8px; top: 6px; color: #fff; text-shadow: 0 0 6px #000; }
-#view { position: fixed; inset: 0; z-index: 25; background: #000; color: #fff; display: flex; align-items: center; justify-content: center; }
-#view img, #view video { max-width: 100%; max-height: 100%; }
-#view .bar { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: linear-gradient(#000a, #0000); }
-#view button, #view a.vbtn { border: 0; background: #0008; color: #fff; border-radius: 99px; min-width: 44px; height: 44px; padding: 0 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-#view .nav { position: absolute; top: 50%; margin-top: -22px; }
+@media (max-width: 640px) { .crumbs a, .fname a { min-height: 44px; display: inline-flex; align-items: center; } .ftable .acts { opacity: 1; } }
+/* Struttura: barra in alto, menu a sinistra (in basso sul telefono) */
+.top { position: fixed; z-index: 10; top: 0; left: 0; right: 0; height: 64px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; width: 216px; font-weight: 700; font-size: calc(19px * var(--fs)); letter-spacing: -.02em; }
+.brand i { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+.search { flex: 1; max-width: 720px; display: flex; align-items: center; gap: 10px; padding: 0 18px; height: 44px; border-radius: 99px; background: var(--code); color: var(--muted); }
+.search input { border: 0; background: none; box-shadow: none; outline: none; padding: 0; color: var(--text); }
+.side { position: fixed; z-index: 9; top: 64px; bottom: 0; left: 0; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 16px 0; overflow-y: auto; }
+.side button.item { display: flex; align-items: center; gap: 16px; border: 0; background: none; cursor: pointer; padding: 12px 24px; border-radius: 0 99px 99px 0; font-weight: 600; text-align: left; }
+.side button.item:hover { background: var(--hover); }
+.side button.item[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.side button.item svg.i { width: 22px; height: 22px; }
+.side .extra { margin-top: auto; padding: 0 0 0 16px; display: flex; flex-direction: column; gap: 8px; }
+main { max-width: none; margin: 0; padding: 80px 24px 40px 256px; }
+body:not(.photos) main { max-width: 1420px; }
+body.photos .files, body:not(.photos) .search { display: none !important; }
+body.photos main { padding-right: 72px; }
+.ghead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.ghead:empty + #gList > .gday:first-child { margin-top: 4px; }
+.ghead h1 { margin: 0; font-size: calc(20px * var(--fs)); }
+.gday { display: flex; align-items: center; gap: 8px; margin: 24px 0 10px; font-size: calc(14px * var(--fs)); font-weight: 600; }
+.pick { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid currentColor; background: #0003; display: grid; place-items: center; cursor: pointer; padding: 0; color: #fff; }
+.pick svg.i { width: 14px; height: 14px; stroke-width: 3; opacity: 0; }
+.gday .pick { color: var(--muted); background: none; opacity: 0; }
+.gday:hover .pick, body.selecting .gday .pick { opacity: 1; }
+.jrow { display: flex; flex-wrap: wrap; gap: 4px; --th: 220px; }
+.jrow::after { content: ""; flex-grow: 1000000; }
+.gcell { position: relative; height: var(--th); flex: var(--r, 1.33) 1 calc(var(--r, 1.33) * var(--th)); background: var(--code); cursor: pointer; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.gcell img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .12s, border-radius .12s; }
+.gcell > .pick { position: absolute; z-index: 1; left: 8px; top: 8px; opacity: 0; }
+.gcell:hover > .pick, body.selecting .gcell > .pick { opacity: 1; }
+.gcell.sel { background: var(--accent-soft); }
+.gcell.sel img { transform: scale(.88); border-radius: 10px; }
+.sel > .pick, .gday.sel .pick { background: var(--accent); border-color: var(--accent); color: var(--on-accent); opacity: 1; }
+.sel > .pick svg.i, .gday.sel .pick svg.i { opacity: 1; }
+.gcell.video::after { content: "▶"; position: absolute; right: 10px; top: 8px; color: #fff; text-shadow: 0 0 6px #000; }
+@media (hover: none) { .gcell:not(.sel) > .pick { display: none; } body.selecting .gcell > .pick { display: grid; } .gday .pick { opacity: 1; } }
+.albums { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); margin-top: 16px; }
+.album { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; min-width: 0; }
+.album img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 20px; background: var(--code); display: block; margin-bottom: 8px; }
+.album b { display: block; }
+/* Barra laterale del tempo */
+.scrub { position: fixed; z-index: 8; top: 80px; bottom: 16px; right: 8px; width: 56px; display: flex; flex-direction: column; align-items: flex-end; overflow-y: auto; scrollbar-width: none; }
+.scrub button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: calc(11px * var(--fs)); padding: 2px 6px; border-radius: 6px; white-space: nowrap; }
+.scrub button:hover { background: var(--accent-soft); color: var(--accent); }
+.scrub b { font-size: calc(12px * var(--fs)); margin-top: 8px; }
+/* Selezione */
+.selbar { position: fixed; z-index: 12; top: 0; left: 0; right: 0; height: 64px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.selbar b { margin-right: auto; font-size: calc(16px * var(--fs)); }
+/* Visore */
+#view { position: fixed; inset: 0; z-index: 25; background: #000; color: #fff; display: flex; }
+#view .stage { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; }
+#view .stage img, #view .stage video { max-width: 100%; max-height: 100%; }
+#view .bar { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 8px; align-items: center; padding: 12px 16px; background: linear-gradient(#000a, #0000); }
+#view button, #view a.vbtn { border: 0; background: #0008; color: #fff; border-radius: 99px; min-width: 44px; height: 44px; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+#view .nav { position: absolute; top: 50%; margin-top: -22px; font-size: 24px; }
 #view .prev { left: 12px; } #view .next { right: 12px; }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; }
+#vPanel { width: 340px; padding: 24px; background: var(--surface); color: var(--text); overflow-y: auto; overflow-wrap: anywhere; }
+#vPanel h2 { margin: 0 0 16px; font-size: calc(18px * var(--fs)); }
+#vPanel dt { color: var(--muted); font-size: calc(12px * var(--fs)); margin-top: 14px; }
+#vPanel dd { margin: 2px 0 0; }
+@media (max-width: 760px) {
+  .brand { width: auto; } .brand span { display: none; }
+  .side { top: auto; right: 0; width: auto; flex-direction: row; justify-content: space-around; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); overflow: visible; }
+  .side button.item { flex: 1; flex-direction: column; gap: 2px; padding: 6px 0; border-radius: 16px; font-size: calc(11px * var(--fs)); }
+  .side .extra { display: none; }
+  main, body.photos main { padding: 76px 8px 96px; }
+  .jrow { --th: 118px; gap: 2px; }
+  .scrub { display: none; }
+  .albums { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .toasts { bottom: 90px; }
+  #vPanel { position: absolute; left: 0; right: 0; bottom: 0; width: auto; max-height: 55%; border-radius: 20px 20px 0 0; }
+}
 footer { margin-top: 24px; }
 </style>
 </head>
@@ -224,20 +273,43 @@ footer { margin-top: 24px; }
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
   <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.2h7.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M12 11v5M9.5 13.5h5"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-albums" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4M10 6l-6 6 6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 </svg>
+<header class="top">
+  <div class="brand"><i><svg class="i"><use href="#i-image"/></svg></i><span>MlServer</span></div>
+  <label class="search"><svg class="i"><use href="#i-search"/></svg><input type="search" id="gFind" placeholder="Cerca: cane, mare, scontrino, dicembre…" aria-label="Cerca nelle foto"></label>
+</header>
+<nav class="side">
+  <button class="item" data-act="nav" data-view="photos"><svg class="i"><use href="#i-image"/></svg>Foto</button>
+  <button class="item" data-act="nav" data-view="videos"><svg class="i"><use href="#i-video"/></svg>Video</button>
+  <button class="item" data-act="nav" data-view="albums"><svg class="i"><use href="#i-albums"/></svg>Album</button>
+  <button class="item" data-act="nav" data-view="files"><svg class="i"><use href="#i-folder"/></svg>File</button>
+  <div class="extra"><label class="hint" for="gRoot">Libreria</label><select id="gRoot"></select><span class="hint" id="gCount"></span></div>
+</nav>
+<div class="selbar hidden" id="selBar">
+  <button class="btn ghost icon" data-act="selClear" aria-label="Annulla selezione"><svg class="i"><use href="#i-close"/></svg></button><b id="selCount"></b>
+  <button class="btn" data-act="selDownload"><svg class="i"><use href="#i-download"/></svg>Scarica</button>
+  <button class="btn danger" data-act="selDelete" id="selDel"><svg class="i"><use href="#i-trash"/></svg>Elimina</button>
+</div>
 <main>
-  <div class="page-head"><div><h1>MLFileManager</h1><div class="sub">Foto e file del telefono, da questo dispositivo.</div></div>
-    <div class="tabs"><button data-act="showFiles" id="tabFiles" aria-pressed="true">File</button><button data-act="showPhotos" id="tabPhotos" aria-pressed="false">Foto</button></div></div>
   <section id="gallery" class="hidden">
-    <div class="ghead"><label class="hint" for="gRoot">Cartella</label><select id="gRoot"></select><input type="search" id="gFind" placeholder="Cerca: cane, mare, scontrino, dicembre…" style="flex:1;min-width:200px"><span class="hint" id="gCount"></span></div>
+    <div class="ghead" id="gHead"></div>
     <div id="gList"></div>
     <div id="gMore" style="height:1px"></div>
+    <div class="scrub" id="gScrub"></div>
   </section>
   <div id="view" class="hidden" role="dialog" aria-modal="true">
-    <div id="vBody" style="display:contents"></div>
-    <div class="bar"><button data-act="vClose" aria-label="Chiudi">✕</button><div class="grow"><div id="vName" class="ellipsis"></div><div id="vInfo" style="opacity:.7;font-size:13px"></div></div><a class="vbtn" id="vDl" download>Scarica</a></div>
-    <button class="nav prev" data-act="vPrev" aria-label="Precedente">‹</button><button class="nav next" data-act="vNext" aria-label="Successiva">›</button>
+    <div class="stage">
+      <div id="vBody" style="display:contents"></div>
+      <div class="bar"><button data-act="vClose" aria-label="Chiudi"><svg class="i"><use href="#i-back"/></svg></button><div class="grow"></div><button data-act="vInfoToggle" aria-label="Informazioni"><svg class="i"><use href="#i-info"/></svg></button><a class="vbtn" id="vDl" download aria-label="Scarica"><svg class="i"><use href="#i-download"/></svg></a><button data-act="vDelete" id="vDel" aria-label="Elimina"><svg class="i"><use href="#i-trash"/></svg></button></div>
+      <button class="nav prev" data-act="vPrev" aria-label="Precedente">‹</button><button class="nav next" data-act="vNext" aria-label="Successiva">›</button>
+    </div>
+    <aside id="vPanel" class="hidden"></aside>
   </div>
   <div class="toolbar files">
     <span class="hint" id="fFree"></span>
@@ -260,7 +332,7 @@ footer { margin-top: 24px; }
     </table>
   </div>
   <div class="hint files" id="fHint" style="margin-top:10px">Trascina file o cartelle sull'elenco per caricarli nella cartella aperta. Le cartelle si scaricano in ZIP.</div>
-  <footer class="hint">MLFileManager · software libero GPL-3.0 · <a href="https://github.com/marco90-cyber/MLFileManager">sorgenti</a> · pagina derivata da <a href="https://github.com/sudiptacmd/homedroid">Homedroid</a></footer>
+  <footer class="hint">MlServer · software libero GPL-3.0 · <a href="https://github.com/marco90-cyber/MlServer">sorgenti</a> · pagina derivata da <a href="https://github.com/sudiptacmd/homedroid">Homedroid</a></footer>
 </main>
 <dialog aria-labelledby="modalTitle" id="modal"><form method="dialog" id="modalForm"></form></dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -363,7 +435,10 @@ const bytes = n => { if (n < 1000) return n + ' B'; const u = ['kB', 'MB', 'GB',
 const dateFmt = new Intl.DateTimeFormat('it', {dateStyle: 'medium', timeStyle: 'short'});
 // Dal pannello di controllo la pagina sta sotto /foto, altrimenti alla radice
 const BASE = location.pathname.startsWith('/foto') ? '/foto' : '';
-if (BASE) $('footer').insertAdjacentHTML('afterbegin', '<a href="/">← Pannello MlServer</a> · ');
+if (BASE) {
+  $('footer').insertAdjacentHTML('afterbegin', '<a href="/">← Pannello MlServer</a> · ');
+  $('.side .extra').insertAdjacentHTML('beforeend', '<a href="/">← Pannello MlServer</a>');
+}
 const q = p => encodeURIComponent('/' + p);
 const fUrl = p => BASE + '/dl?path=' + q(p);
 function goFiles(path) { location.hash = encodeURIComponent(path); }
@@ -383,6 +458,8 @@ async function renderFiles() {
   catch (e) { toast(e.message, true); if (files.path) goFiles(''); return; }
   files.entries = d.entries;
   files.readOnly = d.readOnly;
+  $('#selDel').classList.toggle('hidden', d.readOnly);
+  $('#vDel').classList.toggle('hidden', d.readOnly);
   $$('[data-act="mkdir"], [data-act="pickDir"], [data-act="pickFiles"]').forEach(b => b.classList.toggle('hidden', d.readOnly));
   $('#fHint').classList.toggle('hidden', d.readOnly);
   $('#fFree').textContent = bytes(d.free) + ' liberi' + (d.readOnly ? ' · sola lettura' : '');
@@ -511,17 +588,27 @@ async function pollTransfers() {
 }
 
 // ---- Galleria ----------------------------------------------------------------------------
-const gallery = {all: [], every: [], index: {}, asked: false, shown: 0, open: -1, loaded: false};
-const dayFmt = new Intl.DateTimeFormat('it', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
-function tab(photos) {
+const gallery = {every: [], all: [], index: {}, left: 0, asked: false, shown: 0, open: -1, loaded: false, view: 'photos', album: ''};
+const selected = new Set();
+const dayFmt = new Intl.DateTimeFormat('it', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'});
+const longFmt = new Intl.DateTimeFormat('it', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+const monthFmt = new Intl.DateTimeFormat('it', {month: 'short'});
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+const fileName = p => p.split('/').pop();
+const folderOf = p => p.split('/').slice(0, -1).join('/');
+const thumb = p => BASE + '/thumb?path=' + q(p);
+function go(view, album = '') {
+  const photos = view !== 'files';
+  gallery.view = view; gallery.album = album;
   document.body.classList.toggle('photos', photos);
   $('#gallery').classList.toggle('hidden', !photos);
-  $('#tabPhotos').setAttribute('aria-pressed', photos);
-  $('#tabFiles').setAttribute('aria-pressed', !photos);
-  store('tab', photos ? 'foto' : null);
-  if (photos && !gallery.loaded) loadRoots();
+  $$('.side .item').forEach(b => b.setAttribute('aria-current', b.dataset.view === (view === 'album' ? 'albums' : view) ? 'page' : 'false'));
+  store('tab', photos ? null : 'file');
+  selected.clear(); paintSelection();
+  if (!gallery.loaded) loadRoots(); else if (photos) draw();
+  scrollTo(0, 0);
 }
-// Le cartelle tra cui scegliere: quelle del backup di MLFoto, le principali e la cartella aperta
+// Le librerie tra cui scegliere: quelle del backup di MLFoto, le principali e la cartella aperta
 async function loadRoots() {
   gallery.loaded = true;
   const dirs = async p => (await (await api('/api/list?path=' + q(p))).json()).entries.filter(e => e.dir).map(e => join(p, e.name));
@@ -536,66 +623,156 @@ async function loadRoots() {
   } catch (e) { gallery.loaded = false; toast(e.message, true); }
 }
 async function loadPhotos(root) {
-  $('#gCount').textContent = 'Cerco le foto…';
-  $('#gList').innerHTML = '';
-  gallery.all = []; gallery.every = []; gallery.index = {}; gallery.asked = false; gallery.shown = 0;
+  $('#gHead').textContent = 'Cerco le foto…';
+  $('#gList').innerHTML = ''; $('#gScrub').innerHTML = '';
+  Object.assign(gallery, {every: [], all: [], index: {}, left: 0, asked: false, shown: 0});
   $('#gFind').value = '';
   try {
     const list = await (await api('/api/photos?path=' + q(root))).json();
     if ($('#gRoot').value !== root) return;
-    gallery.all = gallery.every = list.sort((a, b) => b.date - a.date);
-    $('#gCount').textContent = list.length ? list.length + ' tra foto e video' : 'Nessuna foto in questa cartella';
-    more();
-  } catch (e) { $('#gCount').textContent = ''; toast(e.message, true); }
+    gallery.every = list.sort((a, b) => b.date - a.date);
+    draw();
+  } catch (e) { $('#gHead').textContent = ''; toast(e.message, true); }
 }
 // La ricerca usa nome, data e quello che il telefono ha riconosciuto nelle foto
-function find() {
-  const words = $('#gFind').value.toLowerCase().split(' ').filter(Boolean);
-  gallery.all = !words.length ? gallery.every : gallery.every.filter(f => {
-    const name = f.path.split('/').pop();
-    const all = `${name} ${dayFmt.format(f.date)} ${f.video ? 'video' : 'foto'} ${gallery.index[name + '|' + f.size] || ''}`.toLowerCase();
+function matches() {
+  const words = $('#gFind').value.toLowerCase().split(' ').filter(Boolean), {view, album} = gallery;
+  return gallery.every.filter(f => {
+    if (view === 'videos' && !f.video) return false;
+    if (view === 'album' && folderOf(f.path) !== album) return false;
+    const name = fileName(f.path);
+    const all = words.length ? `${name} ${longFmt.format(f.date)} ${f.video ? 'video' : 'foto'} ${gallery.index[name + '|' + f.size] || ''}`.toLowerCase() : '';
     return words.every(w => all.includes(w));
   });
-  gallery.shown = 0; $('#gList').innerHTML = '';
-  $('#gCount').textContent = gallery.all.length + (words.length ? ' trovate' : ' tra foto e video')
-    + (gallery.left > 0 ? ` · analisi in corso, ne restano ${gallery.left}` : '');
-  more();
 }
+function header() {
+  const {view, album, all, left} = gallery, searching = $('#gFind').value.trim();
+  const title = view === 'albums' && !searching ? 'Album' : view === 'videos' ? 'Video' : view === 'album' ? fileName(album) || 'Memoria principale' : searching ? 'Risultati' : '';
+  $('#gHead').innerHTML = (view === 'album' ? `<button class="btn ghost icon" data-act="nav" data-view="albums" aria-label="Torna agli album">${icon('back')}</button>` : '')
+    + (title ? `<h1>${esc(title)}</h1>` : '') + (searching || view === 'album' ? `<span class="hint">${all.length} elementi</span>` : '');
+  $('#gCount').textContent = gallery.every.length + ' tra foto e video' + (left > 0 ? ` · analisi in corso, ne restano ${left}` : '');
+}
+function draw() {
+  gallery.all = matches(); gallery.shown = 0; $('#gList').innerHTML = ''; $('#gScrub').innerHTML = '';
+  header();
+  if (gallery.view === 'albums' && !$('#gFind').value.trim()) return drawAlbums();
+  if (!gallery.all.length) { $('#gList').innerHTML = `<div class="empty">${icon('image')}<div>Nessuna foto qui.</div></div>`; return; }
+  drawScrub(); more();
+}
+function drawAlbums() {
+  const albums = new Map();
+  for (const f of gallery.every) {
+    const dir = folderOf(f.path);
+    if (!albums.has(dir)) albums.set(dir, {cover: f.path, n: 0});
+    albums.get(dir).n++;
+  }
+  $('#gList').innerHTML = '<div class="albums">' + [...albums].map(([dir, a]) =>
+    `<button class="album" data-act="album" data-path="${esc(dir)}"><img loading="lazy" alt="" src="${esc(thumb(a.cover))}"><b class="ellipsis">${esc(fileName(dir) || 'Memoria principale')}</b><span class="hint">${a.n} elementi</span></button>`).join('') + '</div>';
+}
+function drawScrub() {
+  let year = 0, month = -1, html = '';
+  gallery.all.forEach((f, i) => {
+    const d = new Date(f.date);
+    if (d.getFullYear() !== year) { year = d.getFullYear(); month = -1; html += `<b class="hint">${year}</b>`; }
+    if (d.getMonth() !== month) { month = d.getMonth(); html += `<button data-act="jump" data-i="${i}">${monthFmt.format(d)}</button>`; }
+  });
+  $('#gScrub').innerHTML = html;
+}
+function jump(i) {
+  while (gallery.shown <= i) more();
+  const cell = $(`.gcell[data-i="${i}"]`);
+  scrollTo({top: cell.closest('.jrow').previousElementSibling.getBoundingClientRect().top + scrollY - 72});
+}
+// Si disegna un pezzo alla volta, scorrendo
+function more() {
+  const end = Math.min(gallery.shown + 120, gallery.all.length), box = $('#gList');
+  for (let i = gallery.shown; i < end; i++) {
+    const f = gallery.all[i], day = longFmt.format(f.date);
+    let row = box.lastElementChild;
+    if (!row || row.dataset.day !== day) {
+      const h = document.createElement('h2'); h.className = 'gday'; h.dataset.day = day;
+      h.innerHTML = `<button class="pick" data-act="pickDay" aria-label="Seleziona il giorno">${icon('check')}</button>${esc(cap(dayFmt.format(f.date)))}`;
+      row = document.createElement('div'); row.className = 'jrow'; row.dataset.day = day;
+      box.append(h, row);
+    }
+    const c = document.createElement('div');
+    c.className = 'gcell' + (f.video ? ' video' : '') + (selected.has(f.path) ? ' sel' : '');
+    c.dataset.act = 'cell'; c.dataset.i = i; c.dataset.path = f.path; c.title = fileName(f.path); c.tabIndex = 0;
+    c.innerHTML = `<button class="pick" data-act="pick" aria-label="Seleziona">${icon('check')}</button>`;
+    const img = document.createElement('img'); img.loading = 'lazy'; img.alt = c.title; img.draggable = false;
+    // le righe rispettano le proporzioni di ogni foto
+    img.onload = () => c.style.setProperty('--r', Math.min(3, Math.max(.5, img.naturalWidth / img.naturalHeight)).toFixed(3));
+    img.src = thumb(f.path);
+    c.append(img); row.append(c);
+  }
+  gallery.shown = end;
+}
+const hasMore = () => gallery.view !== 'files' && !(gallery.view === 'albums' && !$('#gFind').value.trim()) && gallery.shown < gallery.all.length;
+new IntersectionObserver(es => { if (es[0].isIntersecting && hasMore()) more(); }, {rootMargin: '600px'}).observe($('#gMore'));
+addEventListener('scroll', () => { if (hasMore() && $('#gMore').getBoundingClientRect().top < innerHeight + 600) more(); });
+
 async function askIndex(root) {
   try {
     const d = await (await api('/api/index?path=' + q(root))).json();
     if ($('#gRoot').value !== root || !gallery.asked) return;
     gallery.index = d.items; gallery.left = d.left;
-    if ($('#gFind').value && gallery.open < 0) find();
-    else $('#gCount').textContent = gallery.every.length + ' tra foto e video' + (d.left > 0 ? ` · analisi in corso, ne restano ${d.left}` : '');
+    if ($('#gFind').value && gallery.open < 0) draw(); else header();
     if (d.left > 0) setTimeout(() => { if ($('#gRoot').value === root && gallery.asked) askIndex(root); }, 15000);
   } catch (e) { toast(e.message, true); }
 }
 $('#gFind').onfocus = () => { if (!gallery.asked) { gallery.asked = true; askIndex($('#gRoot').value); } };
 let typing;
-$('#gFind').oninput = () => { clearTimeout(typing); typing = setTimeout(find, 250); };
+$('#gFind').oninput = () => { clearTimeout(typing); typing = setTimeout(draw, 250); };
+$('#gRoot').onchange = e => { store('groot', e.target.value); selected.clear(); paintSelection(); loadPhotos(e.target.value); };
 
-// Si disegna un pezzo alla volta, scorrendo
-function more() {
-  const end = Math.min(gallery.shown + 120, gallery.all.length), box = $('#gList');
-  for (let i = gallery.shown; i < end; i++) {
-    const f = gallery.all[i], day = dayFmt.format(f.date);
-    let grid = box.lastElementChild;
-    if (!grid || grid.dataset.day !== day) {
-      const h = document.createElement('h2'); h.className = 'gday'; h.textContent = day.charAt(0).toUpperCase() + day.slice(1);
-      grid = document.createElement('div'); grid.className = 'ggrid'; grid.dataset.day = day;
-      box.append(h, grid);
-    }
-    const b = document.createElement('button');
-    b.className = 'gcell' + (f.video ? ' video' : ''); b.dataset.act = 'vOpen'; b.dataset.i = i; b.title = f.path.split('/').pop();
-    const img = document.createElement('img'); img.loading = 'lazy'; img.alt = b.title; img.src = BASE + '/thumb?path=' + q(f.path);
-    b.append(img); grid.append(b);
-  }
-  gallery.shown = end;
+// ---- Selezione
+function paintSelection() {
+  document.body.classList.toggle('selecting', selected.size > 0);
+  $('#selBar').classList.toggle('hidden', !selected.size);
+  $('#selCount').textContent = selected.size + (selected.size === 1 ? ' selezionato' : ' selezionati');
+  $$('.gcell').forEach(c => c.classList.toggle('sel', selected.has(c.dataset.path)));
+  $$('.gday').forEach(h => { const cells = $$('.gcell', h.nextElementSibling); h.classList.toggle('sel', cells.every(c => selected.has(c.dataset.path))); });
 }
-new IntersectionObserver(es => { if (es[0].isIntersecting && gallery.shown < gallery.all.length) more(); }, {rootMargin: '600px'}).observe($('#gMore'));
-addEventListener('scroll', () => { if (gallery.shown < gallery.all.length && $('#gMore').getBoundingClientRect().top < innerHeight + 600) more(); });
-$('#gRoot').onchange = e => { store('groot', e.target.value); loadPhotos(e.target.value); };
+function toggle(path) { if (!selected.delete(path)) selected.add(path); paintSelection(); }
+function toggleDay(day) {
+  const paths = gallery.all.filter(f => longFmt.format(f.date) === day).map(f => f.path);
+  const all = paths.every(p => selected.has(p));
+  paths.forEach(p => all ? selected.delete(p) : selected.add(p));
+  paintSelection();
+}
+// Sul telefono si comincia a selezionare tenendo premuto
+let press, pressed = false;
+$('#gList').addEventListener('touchstart', e => {
+  const c = e.target.closest('.gcell'); pressed = false;
+  if (c) press = setTimeout(() => { pressed = true; toggle(c.dataset.path); }, 500);
+}, {passive: true});
+$('#gList').addEventListener('touchmove', () => clearTimeout(press), {passive: true});
+$('#gList').addEventListener('touchend', e => { clearTimeout(press); if (pressed) e.preventDefault(); });
+$('#gList').addEventListener('contextmenu', e => { if (e.target.closest('.gcell')) e.preventDefault(); });
+function selDownload() {
+  [...selected].forEach((p, i) => setTimeout(() => {
+    const a = document.createElement('a'); a.href = fUrl(p); a.download = fileName(p);
+    document.body.append(a); a.click(); a.remove();
+  }, i * 400));
+}
+async function removePhotos(paths) {
+  const one = paths.length === 1;
+  const r = await ask({title: one ? `Eliminare ${fileName(paths[0])}?` : `Eliminare ${paths.length} elementi?`, text: (one ? 'Il file viene eliminato' : 'I file vengono eliminati') + ' dal telefono per sempre.', confirm: 'Elimina', danger: true});
+  if (!r) return;
+  const gone = new Set();
+  try { for (const p of paths) { await api('/delete', {path: '/' + p}); gone.add(p); } }
+  catch (e) { toast(e.message, true); }
+  gallery.every = gallery.every.filter(f => !gone.has(f.path));
+  gone.forEach(p => selected.delete(p));
+  if (gone.size) toast(gone.size === 1 ? 'Eliminato' : 'Eliminati ' + gone.size);
+  const at = gallery.open, y = scrollY;
+  draw(); paintSelection();
+  if (at >= 0) gallery.all.length ? show(Math.min(at, gallery.all.length - 1)) : closeView();
+  else { while (hasMore() && document.body.scrollHeight < y + innerHeight) more(); scrollTo(0, y); }
+  renderFiles();
+}
+
+// ---- Visore
 function show(i) {
   if (i < 0 || i >= gallery.all.length) return;
   gallery.open = i;
@@ -603,14 +780,21 @@ function show(i) {
   if (f.video) { el.controls = true; el.autoplay = true; }
   el.src = fUrl(f.path) + '&inline=1';
   $('#vBody').replaceChildren(el);
-  $('#vName').textContent = f.path.split('/').pop();
-  $('#vInfo').textContent = dateFmt.format(f.date) + ' · ' + bytes(f.size);
+  const tags = (gallery.index[fileName(f.path) + '|' + f.size] || '').trim();
+  $('#vPanel').innerHTML = '<h2>Informazioni</h2><dl>' + [['Nome', fileName(f.path)], ['Data', cap(longFmt.format(f.date)) + ' · ' + dateFmt.format(f.date).split(', ').pop()],
+    ['Dimensione', bytes(f.size)], ['Cartella', folderOf(f.path) || 'Memoria principale'], ...(tags ? [['Riconosciuto', tags]] : [])]
+    .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('') + '</dl>';
   $('#vDl').href = fUrl(f.path);
   $('#view').classList.remove('hidden');
 }
 function closeView() { gallery.open = -1; $('#vBody').replaceChildren(); $('#view').classList.add('hidden'); }
 document.addEventListener('keydown', e => {
-  if (gallery.open < 0) return;
+  if ($('#modal').open) return;
+  if (gallery.open < 0) {
+    if (e.key === 'Escape' && selected.size) { selected.clear(); paintSelection(); }
+    if (e.key === 'Enter' && e.target.matches('.gcell')) e.target.click();
+    return;
+  }
   if (e.key === 'Escape') closeView();
   if (e.key === 'ArrowLeft') show(gallery.open - 1);
   if (e.key === 'ArrowRight') show(gallery.open + 1);
@@ -623,8 +807,13 @@ $('#view').addEventListener('touchend', e => {
 }, {passive: true});
 
 const actions = {
-  showFiles: () => tab(false), showPhotos: () => tab(true),
-  vOpen: b => show(+b.dataset.i), vClose: closeView, vPrev: () => show(gallery.open - 1), vNext: () => show(gallery.open + 1),
+  nav: b => go(b.dataset.view), album: b => go('album', b.dataset.path), jump: b => jump(+b.dataset.i),
+  cell: b => selected.size ? toggle(b.dataset.path) : show(+b.dataset.i),
+  pick: b => toggle(b.parentElement.dataset.path), pickDay: b => toggleDay(b.parentElement.dataset.day),
+  selClear: () => { selected.clear(); paintSelection(); }, selDownload, selDelete: () => removePhotos([...selected]),
+  vClose: closeView, vPrev: () => show(gallery.open - 1), vNext: () => show(gallery.open + 1),
+  vDelete: () => removePhotos([gallery.all[gallery.open].path]),
+  vInfoToggle: () => $('#vPanel').classList.toggle('hidden'),
   cd: b => goFiles(b.dataset.path),
   mkdir, rename: b => rename(b.dataset.path),
   pickFiles: () => $('#fPick').click(),
@@ -678,7 +867,7 @@ dropBox.addEventListener('drop', async e => {
 
 renderFiles();
 pollTransfers();
-if (stored('tab') === 'foto') tab(true);
+go(location.hash || stored('tab') === 'file' ? 'files' : 'photos');
 </script>
 </body>
 </html>
