@@ -34,7 +34,7 @@ svg{display:block;width:100%;height:40px;margin:10px 0}
 #tiles{grid-template-columns:repeat(3,1fr)}@media(max-width:900px){#tiles{grid-template-columns:repeat(2,1fr)}}@media(max-width:460px){#tiles{grid-template-columns:1fr}}
 .meter{height:6px;border-radius:3px;background:var(--bg);margin:12px 0}.meter i{display:block;height:100%;border-radius:3px;background:var(--accent)}
 .muted{color:var(--muted)}
-.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0}.row span:last-child{text-align:right;overflow-wrap:anywhere}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}.row span:last-child{text-align:right;overflow-wrap:anywhere}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line)}
 td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
 td.name{cursor:pointer;overflow-wrap:anywhere}td.act{text-align:right;white-space:nowrap}
@@ -276,7 +276,7 @@ function sensors(run){if(run!==sensing)return;if(document.hidden){setTimeout(fun
       else if(k[2]===1){main=Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);big=num(main,2);sub='X '+num(v[0],2)+'  Y '+num(v[1],2)+'  Z '+num(v[2],2)}
       else if(kinds[s.type]){main=v[0];big=num(v[0],1);if(s.type===5)sub=luxname(v[0]);if(s.type===6)sub='Altitudine stimata '+Math.round(44330*(1-Math.pow(v[0]/1013.25,1/5.255)))+' m'}
       else{big='';sub=v.slice(0,6).map(function(x){return num(x,2)}).join('  ')}
-      var c=node('div',null,'card');c.appendChild(node('h2',k[0]));var b=node('div',big,'big');if(big!=='—'&&k[1])b.appendChild(node('small',k[1]));c.appendChild(b);
+      var c=node('div',null,'card');c.appendChild(node('h2',k[0]));var b=node('div',big,'big');if(big!=='—'&&k[1]&&k[2]!==2)b.appendChild(node('small',k[1]));c.appendChild(b);
       if(main!==null){var p=past[s.type]=(past[s.type]||[]).concat(main).slice(-60),low=Math.min.apply(null,p);c.appendChild(spark([p.map(function(x){return x-low})],Math.max.apply(null,p)-low||1))}
       c.appendChild(node('div',sub,'muted'));box.appendChild(c)});
     setTimeout(function(){sensors(run)},700)}).catch(function(e){if(run===sensing){el('sensnote').textContent=e.message;setTimeout(function(){sensors(run)},3000)}})}
