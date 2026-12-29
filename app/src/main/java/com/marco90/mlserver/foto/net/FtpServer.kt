@@ -161,7 +161,8 @@ class FtpServer(
                     reply("200 OK")
                 }
                 "LIST", "NLST", "MLSD" -> {
-                    val path = arg.split(' ').filterNot { it.startsWith("-") }.joinToString(" ")
+                    // Solo le opzioni in testa ("LIST -la /Musica"): un trattino nel nome ("Foto - 2024") va tenuto
+                    val path = arg.replace(LIST_OPTIONS, "")
                     val dir = if (path.isBlank()) resolve(".") else resolve(path)
                     if (dir == null || !dir.exists()) { reply("550 File not found"); return true }
                     val files = if (dir.isDirectory) fs.list(dir, showHidden) else listOf(dir.name to dir)
@@ -203,24 +204,28 @@ class FtpServer(
                 }
                 "REST" -> { rest = arg.toLongOrNull() ?: 0L; reply("350 Restart position accepted ($rest)") }
                 "RETR" -> {
+                    // REST vale solo per il comando subito dopo, anche se non riesce
+                    val offset = rest
+                    rest = 0
                     val f = resolve(arg)
                     if (f == null || !f.isFile) { reply("550 Failed to open file"); return true }
                     reply("150 Opening data connection for ${f.name}")
                     val data = openData() ?: run { reply("425 Can't open data connection"); return true }
-                    val h = Transfers.begin(f.name, "FTP", false, ctrl.inetAddress?.hostAddress ?: "?", (f.length() - rest).coerceAtLeast(0))
+                    val h = Transfers.begin(f.name, "FTP", false, ctrl.inetAddress?.hostAddress ?: "?", (f.length() - offset).coerceAtLeast(0))
                     try {
                         data.use { s ->
                             FileInputStream(f).use { input ->
-                                if (rest > 0) input.skip(rest)
+                                if (offset > 0) input.channel.position(offset)
                                 input.copyTo(Transfers.CountingOutput(s.getOutputStream(), h), COPY_BUFFER)
                             }
                         }
                         h.end(true)
                         reply("226 Transfer complete")
                     } catch (e: IOException) { h.end(false); reply("426 Connection closed; transfer aborted") }
-                    rest = 0
                 }
                 "STOR", "APPE" -> {
+                    val offset = rest
+                    rest = 0
                     if (readOnly) { reply("550 Permission denied (read-only)"); return true }
                     val f = resolve(arg) ?: run { reply("550 Invalid path"); return true }
                     reply("150 Ok to send data")
@@ -230,9 +235,9 @@ class FtpServer(
                     try {
                         data.use { sock ->
                             val input = Transfers.CountingInput(sock.getInputStream(), h, -1)
-                            if (rest > 0 && cmd == "STOR") {
+                            if (offset > 0 && cmd == "STOR") {
                                 RandomAccessFile(f, "rw").use { raf ->
-                                    raf.seek(rest)
+                                    raf.seek(offset)
                                     val buf = ByteArray(COPY_BUFFER)
                                     while (true) { val r = input.read(buf); if (r < 0) break; raf.write(buf, 0, r) }
                                 }
@@ -244,7 +249,6 @@ class FtpServer(
                         Net.scan(f)
                         reply("226 Transfer complete")
                     } catch (e: IOException) { h.end(false); reply("426 Connection closed; transfer aborted") }
-                    rest = 0
                 }
                 "DELE" -> {
                     if (readOnly) { reply("550 Permission denied (read-only)"); return true }
@@ -279,6 +283,13 @@ class FtpServer(
                         val dir = resolve(arg.substringAfter(' '))
                         if (dir != null && dir.isDirectory) reply("200 ${Indexer.request(dir, keep = true)}")
                         else reply("550 Folder not found")
+                        return true
+                    }
+                    // SITE RMEMPTY <cartella>: toglie solo una cartella vuota (spostamenti senza perdere file nascosti)
+                    if (arg.startsWith("RMEMPTY ", ignoreCase = true)) {
+                        val dir = resolve(arg.substringAfter(' '))
+                        if (!readOnly && dir != null && dir.isDirectory && !fs.isRoot(dir) && dir.delete()) { Net.scan(dir); reply("200 Removed") }
+                        else reply("550 Folder not empty")
                         return true
                     }
                     // SITE SDCARD: nome della cartella della scheda SD (lo usa MLFoto)
@@ -350,5 +361,10 @@ class FtpServer(
         val date = (if (recent) lsRecentFmt else lsOldFmt).get()!!.format(Date(f.lastModified()))
         val size = if (f.isDirectory) 4096 else f.length()
         return String.format(Locale.US, "%s 1 ml ml %13d %s %s", perm, size, date, name)
+    }
+
+    private companion object {
+        /** Opzioni in stile "ls" prima del percorso. */
+        val LIST_OPTIONS = Regex("^(-[A-Za-z]+(\\s+|$))+")
     }
 }
