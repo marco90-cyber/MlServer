@@ -236,6 +236,7 @@ fun snapshot(ctx: Context): JSONObject {
         .put("status", status).put("services", services)
         .put("addresses", JSONArray(addresses())).put("port", PORT)
         .put("phone", "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} · acceso da $awake")
+    runCatching { result.put("signal", Net.signal(ctx)) }
     if (loc != null) {
         result.put("map", String.format(Locale.US,
             "https://www.openstreetmap.org/?mlat=%f&mlon=%f#map=17/%f/%f",

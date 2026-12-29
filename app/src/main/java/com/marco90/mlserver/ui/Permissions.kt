@@ -2,6 +2,7 @@ package com.marco90.mlserver.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -52,6 +53,11 @@ private fun items() = listOf(
     Item("usage", "Utilizzo delle app", "Traffico dati e uso delle app") { hasUsageAccess(it) },
     Item("install", "Installare aggiornamenti", "MlServer si aggiorna anche da remoto") { AppUpdate.canInstall(it) },
     Item("overlay", "Mostra sopra altre app", "Riattiva camera e microfono, apre le app") { Settings.canDrawOverlays(it) },
+    Item("policy", "Non disturbare", "Silenzioso e Non disturbare da remoto") {
+        it.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+    },
+    Item("write", "Impostazioni di sistema", "Luminosità e spegnimento dello schermo") { Settings.System.canWrite(it) },
+    Item("steps", "Attività fisica", "Leggere il contapassi tra i sensori") { granted(it, Manifest.permission.ACTIVITY_RECOGNITION) },
     Item("apps", "Gestione app da remoto", "Aprire, installare e disinstallare") { prefs(it).getBoolean("apps", false) },
     Item("screen", "Schermo da remoto", "Accessibilità: attiva MlServer") {
         ScreenService.enabled(it) && prefs(it).getBoolean("screen", false)
@@ -116,6 +122,7 @@ fun PermissionsScreen(done: () -> Unit) {
                     }
                     if (wants("camera")) list += Manifest.permission.CAMERA
                     if (wants("mic")) list += Manifest.permission.RECORD_AUDIO
+                    if (wants("steps")) list += Manifest.permission.ACTIVITY_RECOGNITION
                     if (list.isEmpty()) step++ else many.launch(list.toTypedArray())
                 }
                 "always" -> if (hasLocation(ctx) && !hasBackgroundLocation(ctx)) {
@@ -134,6 +141,10 @@ fun PermissionsScreen(done: () -> Unit) {
                 "overlay" -> if (!Settings.canDrawOverlays(ctx)) {
                     page.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, mine))
                 } else step++
+                "policy" -> if (!all.first { it.id == "policy" }.granted(ctx)) {
+                    page.launch(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                } else step++
+                "write" -> if (!Settings.System.canWrite(ctx)) page.launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, mine)) else step++
                 "screen" -> if (!ScreenService.enabled(ctx)) page.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) else step++
                 else -> step++
             }
@@ -142,7 +153,7 @@ fun PermissionsScreen(done: () -> Unit) {
 
     /** Chiede i permessi elencati, nell'ordine giusto. */
     fun request(ids: List<String>) {
-        val pages = listOf("always", "files", "usage", "battery", "install", "overlay", "screen")
+        val pages = listOf("always", "files", "usage", "battery", "install", "overlay", "policy", "write", "screen")
         queue = (listOf("runtime") + pages.filter { it in ids || (it == "files" && !Environment.isExternalStorageManager()) }).joinToString(",")
         step = 0
     }

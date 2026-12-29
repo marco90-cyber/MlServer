@@ -72,6 +72,7 @@ class ServerService : Service() {
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
     }
 
+    private var sensors: Sensors? = null
     private var lowSent = false
     private var fullSent = false
     private var hotSent = false
@@ -82,6 +83,7 @@ class ServerService : Service() {
     private val checks = object : Runnable {
         override fun run() {
             runCatching { check() }
+            runCatching { commands?.plans?.check() }
             main.postDelayed(this, 30000)
         }
     }
@@ -168,7 +170,8 @@ class ServerService : Service() {
         val browser = FileBrowser(this)
         val eye = Camera(this, ::showWatching).apply { ready = useCamera }
         val ear = Mic(this, ::showListening).apply { ready = useMic }
-        val remote = Commands(this)
+        val meters = Sensors(this)
+        val remote = Commands(this, meters)
         val watchman = Guard(this, eye, ear)
         val photos = Gallery(this)
         val web = WebServer(
@@ -186,6 +189,7 @@ class ServerService : Service() {
                     r.path.startsWith("/api/screen") -> ScreenApi.handle(this, r)
                     r.path.startsWith("/api/apps") -> Apps.handle(this, r)
                     r.path.startsWith("/api/guard") -> watchman.handle(r)
+                    r.path.startsWith("/api/sensors") -> meters.handle(r)
                     else -> Center.handle(this, r) { main.postDelayed({ restartServer() }, 1000) }
                 }
             },
@@ -195,6 +199,7 @@ class ServerService : Service() {
         camera = eye
         mic = ear
         commands = remote
+        sensors = meters
         if (runCatching { web.start() }.isFailure) {
             web.stop()
             stopServer()
@@ -224,6 +229,8 @@ class ServerService : Service() {
         mic = null
         commands?.release()
         commands = null
+        sensors?.release()
+        sensors = null
     }
 
     /** Riavvia solo il servizio web: la notifica e i permessi restano com'erano. */

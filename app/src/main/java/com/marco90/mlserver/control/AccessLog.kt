@@ -25,6 +25,14 @@ object AccessLog {
             "POST /api/cmd/vibrate" -> "Vibrazione"
             "POST /api/cmd/volume" -> "Volume cambiato"
             "POST /api/cmd/message" -> "Messaggio: " + query["text"].orEmpty().take(80)
+            "POST /api/cmd/media" -> "Musica: tasto premuto"
+            "POST /api/cmd/ringer" -> "Suoneria cambiata"
+            "POST /api/cmd/dnd" -> if (query["on"] == "1") "Non disturbare acceso" else "Non disturbare spento"
+            "POST /api/cmd/brightness", "POST /api/cmd/timeout" -> "Impostazioni dello schermo cambiate"
+            "POST /api/cmd/clipboard" -> "Testo mandato negli appunti"
+            "POST /api/cmd/open" -> "Link aperto: " + query["url"].orEmpty().take(80)
+            "POST /api/cmd/plans/add" -> "Comando programmato: " + query["name"].orEmpty().take(80)
+            "POST /api/cmd/plans/delete" -> "Comando programmato eliminato"
             "POST /api/cmd/update" -> "Aggiornamento dell'app"
             "POST /api/server/restart" -> "Riavvio del servizio"
             "POST /api/server/alert" -> "Avvisi automatici cambiati"

@@ -10,6 +10,11 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
 import android.net.wifi.WifiManager
+import android.telephony.CellSignalStrengthGsm
+import android.telephony.CellSignalStrengthLte
+import android.telephony.CellSignalStrengthNr
+import android.telephony.CellSignalStrengthTdscdma
+import android.telephony.CellSignalStrengthWcdma
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
@@ -125,18 +130,59 @@ class NetWatch(private val ctx: Context) {
 object Net {
     private val missing = "Non disponibile"
 
+    /** 5G, 4G, 3G o 2G; in Wi-Fi si riconosce dalla cella, perché i dati non passano dalla SIM. */
     @SuppressLint("MissingPermission")
+    private fun kind(t: TelephonyManager): String = runCatching {
+        when (t.dataNetworkType) {
+            TelephonyManager.NETWORK_TYPE_NR -> "5G"
+            TelephonyManager.NETWORK_TYPE_LTE -> NetWatch.fiveG.ifEmpty { "4G" }
+            TelephonyManager.NETWORK_TYPE_GPRS, TelephonyManager.NETWORK_TYPE_EDGE, TelephonyManager.NETWORK_TYPE_GSM -> "2G"
+            TelephonyManager.NETWORK_TYPE_UNKNOWN, TelephonyManager.NETWORK_TYPE_IWLAN -> null
+            else -> "3G"
+        }
+    }.getOrNull() ?: runCatching {
+        val cells = t.signalStrength?.cellSignalStrengths.orEmpty()
+        when {
+            cells.any { it is CellSignalStrengthLte } -> NetWatch.fiveG.ifEmpty { "4G" }
+            cells.any { it is CellSignalStrengthNr } -> "5G"
+            cells.any { it is CellSignalStrengthWcdma || it is CellSignalStrengthTdscdma } -> "3G"
+            cells.any { it is CellSignalStrengthGsm } -> "2G"
+            else -> ""
+        }
+    }.getOrDefault("")
+
+    /** Tacche e rete in breve, per la Panoramica: SIM e Wi-Fi da 0 a 4, -1 se non c'è campo. */
+    @Suppress("DEPRECATION")
+    fun signal(ctx: Context): JSONObject {
+        val t = ctx.getSystemService(TelephonyManager::class.java)
+        val c = ctx.getSystemService(ConnectivityManager::class.java)
+        val used = c.getNetworkCapabilities(c.activeNetwork)
+        val strength = runCatching { t.signalStrength }.getOrNull()
+        val cell = strength?.cellSignalStrengths?.firstOrNull()
+        val operator = t.networkOperatorName.orEmpty()
+        val out = JSONObject()
+            // con Tailscale acceso conta la rete che c'è sotto
+            .put("used", when {
+                used == null -> ""
+                used.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                used.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                else -> "other"
+            })
+            .put("bars", if (cell == null || operator.isEmpty()) -1 else strength?.level ?: -1)
+            .put("kind", kind(t)).put("operator", operator).put("roaming", t.isNetworkRoaming)
+        cell?.dbm?.takeIf { it in -200..0 }?.let { out.put("dbm", it) }
+        val wifi = ctx.applicationContext.getSystemService(WifiManager::class.java)
+        val info = wifi.connectionInfo
+        if (info != null && info.rssi > -127 && info.linkSpeed > 0) out.put("wifi", JSONObject()
+            .put("bars", (wifi.calculateSignalLevel(info.rssi) * 4 / wifi.maxSignalLevel.coerceAtLeast(1)).coerceIn(0, 4))
+            .put("dbm", info.rssi).put("speed", info.linkSpeed)
+            .put("name", info.ssid.orEmpty().trim('"').takeIf { it != "<unknown ssid>" }.orEmpty()))
+        return out
+    }
+
     private fun mobile(ctx: Context): List<Pair<String, String>> {
         val t = ctx.getSystemService(TelephonyManager::class.java)
-        val kind = runCatching {
-            when (t.dataNetworkType) {
-                TelephonyManager.NETWORK_TYPE_NR -> "5G"
-                TelephonyManager.NETWORK_TYPE_LTE -> NetWatch.fiveG.ifEmpty { "4G (LTE)" }
-                TelephonyManager.NETWORK_TYPE_UNKNOWN -> missing
-                TelephonyManager.NETWORK_TYPE_GPRS, TelephonyManager.NETWORK_TYPE_EDGE -> "2G"
-                else -> "3G"
-            }
-        }.getOrDefault(missing)
+        val kind = kind(t).ifEmpty { missing }
         val signal = runCatching {
             val s = t.signalStrength ?: return@runCatching missing
             val dbm = s.cellSignalStrengths.firstOrNull()?.dbm

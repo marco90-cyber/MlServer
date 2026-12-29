@@ -37,7 +37,7 @@ object Apps {
         return JSONObject().put("message", message).put("apps", JSONArray(apps)).toString()
     }
 
-    private fun show(ctx: Context, intent: Intent, ok: String): Response {
+    fun show(ctx: Context, intent: Intent, ok: String): Response {
         if (!Settings.canDrawOverlays(ctx) && ScreenService.instance == null) {
             return Response.text(409, "Sul telefono serve \"Mostra sopra altre app\" o l'Accessibilità")
         }
