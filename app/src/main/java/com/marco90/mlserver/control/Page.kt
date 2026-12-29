@@ -45,6 +45,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}.embed aside,.embed h1,.embed .s
 #screen.full #shot{max-width:100vw!important;max-height:100vh!important;border:0!important;border-radius:0!important}
 #fab{position:fixed;left:16px;top:96px;width:52px;height:52px;border-radius:26px;z-index:12;background:var(--accent);color:var(--on);font-size:22px;touch-action:none;opacity:.85}
 #fabmenu{position:fixed;left:12px;right:12px;bottom:12px;max-width:560px;max-height:70vh;overflow:auto;margin:0 auto;z-index:11}
+button.on{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.bars{display:inline-flex;align-items:flex-end;gap:3px;height:22px;flex:none}.bars i{width:5px;border-radius:2px;background:var(--line)}.bars i.on{background:var(--accent)}
+.sig{display:flex;align-items:center;gap:14px;padding:6px 0}.sig div{flex:1}.row input[type=range]{flex:1;max-width:420px}
+textarea{font:inherit;color:inherit;width:100%;min-height:70px;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card)}
+.day{padding:6px 11px}
 #drop.over{outline:2px dashed var(--accent)}
 #login{max-width:340px;margin:18vh auto;padding:0 16px}
 @media(max-width:700px){#app{display:block}aside{width:auto;flex-direction:row;flex-wrap:wrap;border-right:0}aside b{width:100%;padding-bottom:4px}main{padding:16px}.hide{display:none}}
@@ -54,12 +59,12 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}.embed aside,.embed h1,.embed .s
 <div id="app" hidden>
 <aside><b>MlServer</b>
 <button data-v="home" class="on">Panoramica</button><button data-v="info">Dettagli</button>
-<button data-v="net">Rete</button><button data-v="files">File</button><button id="photos">Foto e galleria</button><button data-v="server">Server</button><button data-v="camera">Camera</button><button data-v="cmd">Comandi</button><button data-v="apps">App</button><button data-v="screen">Schermo</button><button data-v="guard">Sorveglianza</button><button id="out">Esci</button></aside>
+<button data-v="net">Rete</button><button data-v="files">File</button><button id="photos">Foto e galleria</button><button data-v="server">Server</button><button data-v="camera">Camera</button><button data-v="cmd">Comandi</button><button data-v="sensors">Sensori</button><button data-v="apps">App</button><button data-v="screen">Schermo</button><button data-v="guard">Sorveglianza</button><button id="out">Esci</button></aside>
 <main><h1 id="title">Panoramica</h1><p class="sub"><span id="phone"></span> <span id="status"></span></p>
 <section id="home"><div class="bar"><button id="ring" class="primary">Fai suonare</button><button id="stop">Ferma</button>
 <a class="b" id="map" target="_blank" rel="noreferrer" hidden>Apri la mappa</a></div>
 <div class="card banner"><span class="dot" id="sdot"></span><b id="stitle"></b><span class="muted" id="snote"></span></div>
-<div class="grid" id="tiles"></div><h3>Raggiungi questo telefono</h3><div class="card" id="reach"></div>
+<div class="card" id="signal" hidden></div><div class="grid" id="tiles"></div><h3>Raggiungi questo telefono</h3><div class="card" id="reach"></div>
 <h3>Servizi</h3><div class="card" id="services"></div><div id="alerts"></div></section>
 <section id="info" hidden></section>
 <section id="apps" hidden><div class="bar"><button id="apk" class="primary">Installa un APK</button><input type="file" id="apkfile" accept=".apk" hidden><button id="applist">Aggiorna elenco</button><input id="appsearch" placeholder="Cerca un’app"></div>
@@ -92,14 +97,22 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere}.embed aside,.embed h1,.embed .s
 <div class="row"><span>Lontano ↔ vicino</span><input type="range" id="focus" min="0" max="1" step="0.02" value="0"></div>
 <div class="row"><span>Saturazione</span><input type="range" id="sat" min="0" max="2" step="0.05" value="1"></div>
 <div class="row"><span>Contrasto</span><input type="range" id="con" min="0.5" max="2" step="0.05" value="1"></div>
-<div class="bar"><button id="rot">Ruota</button><button id="reset">Ripristina</button></div></div></section>
+<div class="bar"><button id="ctorch">Accendi torcia</button><button id="rot">Ruota</button><button id="reset">Ripristina</button></div></div></section>
 <section id="cmd" hidden><p id="cmdstate" class="muted"></p>
-<div class="bar"><button id="torch">Accendi torcia</button><button id="vibrate">Vibra</button></div>
+<div class="bar"><button id="cring">Fai suonare</button><button id="cstop">Ferma suono</button><button id="vibrate">Vibra</button><button id="torch">Accendi torcia</button><button id="dnd">Non disturbare</button><button id="cwake">Accendi schermo</button><button id="clock">Spegni schermo</button></div>
+<div class="grid"><div class="card"><h2>Suoneria</h2><div class="bar"><button data-ringer="normal">Suona</button><button data-ringer="vibrate">Vibra</button><button data-ringer="silent">Muto</button></div><button id="gpolicy" hidden>Apri il permesso sul telefono</button></div>
+<div class="card"><h2>Musica</h2><div class="bar"><button data-media="previous">Precedente</button><button id="play" class="primary">Riproduci</button><button data-media="next">Successiva</button></div></div></div>
 <div class="card" id="volumes"></div>
+<div class="card"><h2>Schermo e luce</h2><p><b id="lux"></b> <span class="muted" id="luxname"></span></p><button id="gwrite" hidden>Apri il permesso sul telefono</button>
+<div id="display"><div class="row"><span>Luminosità</span><input type="range" id="bright" min="0" max="100"></div><label class="row"><span>Luminosità automatica</span><input type="checkbox" id="autob"></label>
+<div class="row"><span>Lo schermo si spegne dopo</span><select id="timeout"><option value="15">15 secondi</option><option value="30">30 secondi</option><option value="60">1 minuto</option><option value="120">2 minuti</option><option value="300">5 minuti</option><option value="600">10 minuti</option><option value="1800">30 minuti</option></select></div></div></div>
+<div class="card"><h2>Appunti e link</h2><textarea id="share" placeholder="Link o testo"></textarea><div class="bar" style="margin-top:8px"><button id="toclip">Manda negli appunti</button><button id="fromclip">Leggi gli appunti del telefono</button><button id="openlink" class="primary">Apri il link</button></div></div>
+<div class="card"><h2>Comandi programmati</h2><div id="plans"></div><div class="bar" id="pdays"></div><div class="bar"><input type="time" id="ptime" value="23:00"><select id="pcmd"></select><input type="number" id="pvalue" min="0" max="100" value="50" style="width:90px" hidden><input id="ptext" placeholder="Messaggio" maxlength="200" hidden><button id="padd" class="primary">Aggiungi</button></div></div>
 <div class="card"><h2>Messaggio sul telefono</h2><div class="bar"><input id="msg" style="flex:1;min-width:200px" maxlength="500">
-<label><input type="checkbox" id="speak"> leggi ad alta voce</label><button id="send" class="primary">Invia</button></div></div>
+<label><input type="checkbox" id="speak"> leggi ad alta voce</label><label><input type="checkbox" id="big"> a tutto schermo</label><button id="send" class="primary">Invia</button></div></div>
 <div class="card"><h2>App sul telefono</h2><button id="update">Aggiorna il telefono</button> <span class="muted" id="upstate"></span></div>
 <div class="card"><h2>Microfono</h2><button id="listen">Ascolta</button> <span class="muted" id="micstate"></span></div></section>
+<section id="sensors" hidden><p class="muted" id="sensnote"></p><div class="grid" id="senslist"></div></section>
 <section id="net" hidden><div class="card"><h2>Prove di rete</h2><div class="bar"><input id="host" value="8.8.8.8"><button id="ping">Ping</button><button id="nettest">Test Internet</button><button id="speed">Velocità (circa 10 MB)</button></div><pre id="netresult"></pre></div><div id="netinfo" class="grid"></div><div id="nethistory"></div></section>
 <section id="server" hidden><div class="bar"><button id="restart" class="primary">Riavvia il servizio</button><button id="report">Scarica il rapporto</button><span class="muted" id="servernote"></span></div>
 <div id="serverinfo" class="grid"></div><div class="card" id="alertset"></div><div id="logs"></div></section>
@@ -122,11 +135,17 @@ function spark(series,fixed){
     var line=document.createElementNS(ns,'polyline');line.setAttribute('points',pts);line.setAttribute('style','fill:none;stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke');svg.appendChild(line)});
   return svg}
 function show(on){el('app').hidden=!on;el('login').hidden=on}
-function logout(msg){screening++;unwatch();unlisten();save('');show(false);el('bad').textContent=msg||''}
+function logout(msg){screening++;sensing++;unwatch();unlisten();save('');show(false);el('bad').textContent=msg||''}
 function api(method,url,body){return fetch(url,{method:method,headers:{'X-Key':key},body:body}).then(function(r){
   if(r.status===401){logout('Chiave errata');throw new Error('Chiave errata')}
   if(!r.ok)return r.text().then(function(t){throw new Error(t)});
   return r})}
+function bars(n){var b=node('span',null,'bars');for(var i=1;i<=4;i++){var x=node('i',null,i<=n?'on':'');x.style.height=(i*25)+'%';b.appendChild(x)}return b}
+function sigrow(n,title,note,used){var r=node('div',null,'sig'),d=node('div');r.appendChild(bars(n));d.appendChild(node('b',title));d.appendChild(node('div',note,'muted'));r.appendChild(d);if(used)r.appendChild(node('span','In uso','chip'));return r}
+function signal(s){var box=el('signal');box.hidden=!s;box.textContent='';if(!s)return;
+  if(s.bars<0)box.appendChild(sigrow(0,'Rete mobile','Nessun segnale o SIM assente'));
+  else box.appendChild(sigrow(s.bars,[s.kind,s.operator].filter(Boolean).join(' · '),[s.bars+' tacche su 4',s.dbm?s.dbm+' dBm':'',s.roaming?'roaming':''].filter(Boolean).join(' · '),s.used==='mobile'));
+  if(s.wifi)box.appendChild(sigrow(s.wifi.bars,'Wi-Fi'+(s.wifi.name?' · '+s.wifi.name:''),s.wifi.bars+' tacche su 4 · '+s.wifi.dbm+' dBm · '+s.wifi.speed+' Mbit/s',s.used==='wifi'))}
 function load(){
   if(!key){show(false);return}
   api('GET','/api/info').then(function(r){return r.json()}).then(function(d){
@@ -136,6 +155,7 @@ function load(){
       var v=node('div',t.value,'big');v.appendChild(node('small',t.unit));c.appendChild(v);
       if(t.spark){c.appendChild(spark(t.spark,t.max))}else{var m=node('div',null,'meter'),i=node('i');i.style.width=t.percent+'%';if(t.warn)i.style.background='var(--warn)';m.appendChild(i);c.appendChild(m)}
       c.appendChild(node('div',t.note,'muted'));el('tiles').appendChild(c)});
+    signal(d.signal);
     el('sdot').className=d.status.ok?'dot':'dot warn';el('stitle').textContent=d.status.title;el('snote').textContent=d.status.note;
     el('reach').textContent='';d.addresses.forEach(function(x){el('reach').appendChild(node('span',x,'chip'))});
     el('reach').appendChild(node('span','Pannello sulla porta '+d.port,'muted'));
@@ -171,19 +191,21 @@ function upload(list){
     api('PUT','/api/files'+q(join(dir,f.webkitRelativePath||f.name)),f).then(function(){done++;next()}).catch(fail)}
   next()}
 var watching=0;
-function unwatch(){watching++;el('watch').textContent='Guarda';el('view').hidden=true}
+function unwatch(){watching++;setcamtorch(false);el('watch').textContent='Guarda';el('view').hidden=true}
 function frame(run){
   if(run!==watching)return;
   if(document.hidden){setTimeout(function(){frame(run)},1000);return}
-  api('GET','/api/camera/frame?id='+encodeURIComponent(el('cams').value)+'&zoom='+el('zoom').value+'&ev='+el('ev').value+'&focus='+(el('fmode').value==='manual'?el('focus').value:-1)).then(function(r){return r.blob()}).then(createImageBitmap).then(function(pic){
+  api('GET','/api/camera/frame?id='+encodeURIComponent(el('cams').value)+'&zoom='+el('zoom').value+'&ev='+el('ev').value+'&focus='+(el('fmode').value==='manual'?el('focus').value:-1)+'&torch='+(camtorch?1:0)).then(function(r){return r.blob()}).then(createImageBitmap).then(function(pic){
     if(run!==watching)return;draw(pic);el('view').hidden=false;el('camstate').textContent='';setTimeout(function(){frame(run)},20)
   }).catch(function(e){if(run===watching){el('camstate').textContent=e.message;setTimeout(function(){frame(run)},2000)}})}
-var turn=0,lenses=[],last=null;
+var turn=0,lenses=[],last=null,camtorch=false;
+function setcamtorch(on){camtorch=on;el('ctorch').textContent=on?'Spegni torcia':'Accendi torcia';el('ctorch').className=on?'on':''}
+el('ctorch').onclick=function(){setcamtorch(!camtorch)};
 function draw(pic){var c=el('view'),side=turn%180!==0;last=pic;c.width=side?pic.height:pic.width;c.height=side?pic.width:pic.height;
   var g=c.getContext('2d');g.translate(c.width/2,c.height/2);g.rotate(turn*Math.PI/180);g.drawImage(pic,-pic.width/2,-pic.height/2);colors()}
 function colors(){el('view').style.filter='saturate('+el('sat').value+') contrast('+el('con').value+')'}
 function lens(){var l=lenses.filter(function(x){return x.id===el('cams').value})[0]||{};
-  el('zoom').max=l.zoom||1;el('zoom').value=1;el('ev').min=l.evMin||0;el('ev').max=l.evMax||0;el('ev').value=0;el('fmode').value='auto';el('focus').value=0;el('fmode').disabled=el('focus').disabled=!l.focus}
+  el('zoom').max=l.zoom||1;el('zoom').value=1;el('ev').min=l.evMin||0;el('ev').max=l.evMax||0;el('ev').value=0;el('fmode').value='auto';el('focus').value=0;el('fmode').disabled=el('focus').disabled=!l.focus;setcamtorch(false);el('ctorch').hidden=!l.torch}
 el('sat').oninput=colors;el('con').oninput=colors;
 el('rot').onclick=function(){turn=(turn+90)%360;if(last)draw(last)};
 el('reset').onclick=function(){turn=0;el('sat').value=1;el('con').value=1;lens();colors();if(last)draw(last)};
@@ -196,12 +218,68 @@ el('cams').onchange=function(){lens();if(el('watch').textContent==='Ferma'){watc
 var audio=null,abort=null,torchOn=false;
 function cmdfail(e){el('cmdstate').textContent=e.message}
 function post(url){return api('POST',url).then(function(){el('cmdstate').textContent='Fatto';commands()}).catch(cmdfail)}
-function commands(){api('GET','/api/cmd/state').then(function(r){return r.json()}).then(function(s){
+var music=false,dndOn=false;
+function luxname(x){return x<1?'Buio':x<50?'Luce fioca':x<300?'Luce da interni':x<1000?'Stanza luminosa':x<10000?'Luce del giorno':'Sole'}
+function extras(s){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ringer]'),function(b){b.className=b.dataset.ringer===s.ringer?'on':''});
+  dndOn=s.dnd;el('dnd').className=dndOn?'on':'';el('gpolicy').hidden=s.policy;
+  music=s.music;el('play').textContent=music?'Pausa':'Riproduci';
+  el('lux').textContent=s.light==null?'':Math.round(s.light)+' lux';el('luxname').textContent=s.light==null?'Il sensore di luce non risponde':luxname(s.light);
+  el('gwrite').hidden=s.write;el('display').hidden=!s.write}
+function commands(quiet){api('GET','/api/cmd/state').then(function(r){return r.json()}).then(function(s){
+  extras(s);if(quiet)return;
+  el('bright').value=s.brightness;el('autob').checked=s.autoBrightness;el('timeout').value=s.timeout;
   torchOn=s.torch;el('torch').textContent=torchOn?'Spegni torcia':'Accendi torcia';
   var box=el('volumes');box.textContent='';box.appendChild(node('h2','Volume'));
   s.volumes.forEach(function(v){var row=node('div',null,'row'),input=node('input');input.type='range';input.min=0;input.max=v.max;input.value=v.value;
     input.onchange=function(){post('/api/cmd/volume?stream='+v.id+'&value='+input.value)};
     row.appendChild(node('span',v.name));row.appendChild(input);box.appendChild(row)})}).catch(cmdfail)}
+function say(url,body){return api('POST',url,body).then(function(r){return r.text()}).then(function(t){el('cmdstate').textContent=t==='ok'?'Fatto':t;commands()}).catch(cmdfail)}
+Array.prototype.forEach.call(document.querySelectorAll('[data-ringer]'),function(b){b.onclick=function(){say('/api/cmd/ringer?mode='+b.dataset.ringer)}});
+Array.prototype.forEach.call(document.querySelectorAll('[data-media]'),function(b){b.onclick=function(){say('/api/cmd/media?k='+b.dataset.media)}});
+el('play').onclick=function(){say('/api/cmd/media?k='+(music?'pause':'play'))};
+el('dnd').onclick=function(){say('/api/cmd/dnd?on='+(dndOn?0:1))};
+el('gpolicy').onclick=function(){say('/api/cmd/grant?what=policy')};el('gwrite').onclick=function(){say('/api/cmd/grant?what=write')};
+el('cring').onclick=function(){say('/api/ring')};el('cstop').onclick=function(){say('/api/stop')};
+el('cwake').onclick=function(){say('/api/screen/wake')};el('clock').onclick=function(){say('/api/screen/key?k=lock')};
+el('bright').onchange=function(){say('/api/cmd/brightness?value='+el('bright').value)};
+el('autob').onchange=function(){say('/api/cmd/brightness?auto='+(el('autob').checked?1:0))};
+el('timeout').onchange=function(){say('/api/cmd/timeout?s='+el('timeout').value)};
+el('toclip').onclick=function(){if(el('share').value)say('/api/cmd/clipboard',el('share').value)};
+el('fromclip').onclick=function(){el('cmdstate').textContent='Leggo gli appunti…';api('GET','/api/cmd/clipboard').then(function(r){return r.text()}).then(function(t){el('share').value=t;el('cmdstate').textContent='Appunti del telefono letti'}).catch(cmdfail)};
+el('openlink').onclick=function(){var t=el('share').value.trim();if(t)say('/api/cmd/open?url='+encodeURIComponent(t))};
+var actions=[['Suona','ringer?mode=normal'],['Vibrazione','ringer?mode=vibrate'],['Muto','ringer?mode=silent'],['Non disturbare sì','dnd?on=1'],['Non disturbare no','dnd?on=0'],['Volume musica','volume?stream=music&value='],['Luminosità','brightness?value='],['Musica: riproduci','media?k=play'],['Musica: pausa','media?k=pause'],['Torcia sì','torch?on=1'],['Torcia no','torch?on=0'],['Vibra','vibrate'],['Messaggio a voce','message?speak=1&text=']];
+actions.forEach(function(a,i){var o=node('option',a[0]);o.value=i;el('pcmd').appendChild(o)});el('pcmd').value=2;
+var days='1234567';
+'LMMGVSD'.split('').forEach(function(x,i){var d=String(i+1),b=node('button',x,'day on');b.onclick=function(){days=days.indexOf(d)>=0?days.replace(d,''):(days+d).split('').sort().join('');b.className='day'+(days.indexOf(d)>=0?' on':'')};el('pdays').appendChild(b)});
+el('pcmd').onchange=function(){var c=actions[el('pcmd').value][1];el('pvalue').hidden=c.slice(-6)!=='value=';el('ptext').hidden=c.slice(-5)!=='text='};
+function daytext(d){return d==='1234567'?'ogni giorno':d==='12345'?'dal lunedì al venerdì':d==='67'?'sabato e domenica':d.split('').map(function(x){return ['lun','mar','mer','gio','ven','sab','dom'][x-1]}).join(', ')}
+function plans(){json('/api/cmd/plans').then(function(list){var box=el('plans');box.textContent='';if(!list.length)box.appendChild(node('p','Ancora nessuno. Funzionano finché MlServer è acceso.','muted'));
+  list.sort(function(a,b){return a.time<b.time?-1:1}).forEach(function(p){var r=node('div',null,'svc'),i=node('input'),x=node('button','Elimina');i.type='checkbox';i.checked=p.on;
+    i.onchange=function(){api('POST','/api/cmd/plans/set?id='+p.id+'&on='+(i.checked?1:0)).then(plans).catch(cmdfail)};
+    x.onclick=function(){api('POST','/api/cmd/plans/delete?id='+p.id).then(plans).catch(cmdfail)};
+    r.appendChild(node('b',p.time));r.appendChild(node('span',p.name+' · '+daytext(p.days)));r.appendChild(i);r.appendChild(x);box.appendChild(r)})}).catch(cmdfail)}
+el('padd').onclick=function(){var a=actions[el('pcmd').value],c=a[1],n=a[0],v=Math.max(0,Math.min(100,+el('pvalue').value||0));if(!days||!el('ptime').value)return;
+  if(c.slice(-6)==='value='){n+=' '+v+'%';c+=c.indexOf('volume')===0?Math.round(v*15/100):v}
+  if(c.slice(-5)==='text='){var t=el('ptext').value.trim();if(!t)return;n='Messaggio: '+t.slice(0,40);c+=encodeURIComponent(t)}
+  api('POST','/api/cmd/plans/add?time='+encodeURIComponent(el('ptime').value)+'&days='+days+'&cmd='+encodeURIComponent(c)+'&name='+encodeURIComponent(n)).then(plans).catch(cmdfail)};
+var kinds={5:['Luce','lux'],8:['Prossimità','cm'],6:['Pressione','hPa'],13:['Temperatura dell’aria','°C'],12:['Umidità','%'],1:['Accelerometro','m/s²',1],10:['Accelerazione senza gravità','m/s²',1],4:['Giroscopio','rad/s',1],9:['Gravità','m/s²',1],2:['Campo magnetico','µT',1],11:['Inclinazione','°',2],15:['Rotazione per giochi','°',2],20:['Rotazione geomagnetica','°',2],3:['Orientamento','°'],36:['Angolo della cerniera','°'],19:['Contapassi','passi'],18:['Rilevatore di passi',''],21:['Battito','bpm'],17:['Movimento significativo','']};
+var winds=['Nord','Nord-est','Est','Sud-est','Sud','Sud-ovest','Ovest','Nord-ovest'];
+function heading(v){var x=v[0],y=v[1],z=v[2],w=v.length>3?v[3]:Math.sqrt(Math.max(0,1-x*x-y*y-z*z));return (Math.atan2(2*x*y-2*z*w,1-2*x*x-2*z*z)*180/Math.PI+360)%360}
+function num(x,d){return x.toLocaleString('it-IT',{maximumFractionDigits:d})}
+var sensing=0,past={};
+function sensors(run){if(run!==sensing)return;if(document.hidden){setTimeout(function(){sensors(run)},1000);return}
+  json('/api/sensors').then(function(d){if(run!==sensing)return;el('sensnote').textContent='';var box=el('senslist');box.textContent='';
+    d.sensors.sort(function(a,b){return (kinds[a.type]?0:1)-(kinds[b.type]?0:1)}).forEach(function(s){var k=kinds[s.type]||[s.name,''],v=s.values,big='—',sub='',main=null;
+      if(s.state==='denied')sub='Serve un permesso in MlServer';else if(s.state==='once')sub='Avvisa una volta sola, senza un valore';else if(!v.length)sub='In attesa di un segnale';
+      else if(k[2]===2&&v.length>2){var h=heading(v);big=Math.round(h)%360+'°';sub=winds[Math.floor((h+22.5)/45)%8]}
+      else if(k[2]===1){main=Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);big=num(main,2);sub='X '+num(v[0],2)+'  Y '+num(v[1],2)+'  Z '+num(v[2],2)}
+      else if(kinds[s.type]){main=v[0];big=num(v[0],1);if(s.type===5)sub=luxname(v[0]);if(s.type===6)sub='Altitudine stimata '+Math.round(44330*(1-Math.pow(v[0]/1013.25,1/5.255)))+' m'}
+      else{big='';sub=v.slice(0,6).map(function(x){return num(x,2)}).join('  ')}
+      var c=node('div',null,'card');c.appendChild(node('h2',k[0]));var b=node('div',big,'big');if(big!=='—'&&k[1])b.appendChild(node('small',k[1]));c.appendChild(b);
+      if(main!==null){var p=past[s.type]=(past[s.type]||[]).concat(main).slice(-60),low=Math.min.apply(null,p);c.appendChild(spark([p.map(function(x){return x-low})],Math.max.apply(null,p)-low||1))}
+      c.appendChild(node('div',sub,'muted'));box.appendChild(c)});
+    setTimeout(function(){sensors(run)},700)}).catch(function(e){if(run===sensing){el('sensnote').textContent=e.message;setTimeout(function(){sensors(run)},3000)}})}
 function upstate(){return api('GET','/api/cmd/update').then(function(r){return r.json()}).then(function(u){
   el('upstate').textContent='Versione '+u.version+'. '+u.message}).catch(function(){el('upstate').textContent='Telefono non raggiungibile: forse si sta riavviando…'})}
 el('update').onclick=function(){api('POST','/api/cmd/update').then(function(){var n=0,t=setInterval(function(){upstate();if(++n>60)clearInterval(t)},3000)}).catch(function(e){el('upstate').textContent=e.message})};
@@ -303,12 +381,12 @@ function embed(k){document.body.classList.add('embed');save(k);load();document.q
 el('torch').onclick=function(){post('/api/cmd/torch?on='+(torchOn?0:1))};
 el('vibrate').onclick=function(){post('/api/cmd/vibrate')};
 el('send').onclick=function(){var t=el('msg').value.trim();if(!t)return;
-  post('/api/cmd/message?speak='+(el('speak').checked?1:0)+'&text='+encodeURIComponent(t));el('msg').value=''};
+  say('/api/cmd/message?speak='+(el('speak').checked?1:0)+'&full='+(el('big').checked?1:0)+'&text='+encodeURIComponent(t));el('msg').value=''};
 el('listen').onclick=function(){if(audio)unlisten();else listen()};
-var names={home:'Panoramica',info:'Dettagli',net:'Rete',files:'File',server:'Server',camera:'Camera',cmd:'Comandi',apps:'App',screen:'Schermo',guard:'Sorveglianza'};
+var names={home:'Panoramica',info:'Dettagli',net:'Rete',files:'File',server:'Server',camera:'Camera',cmd:'Comandi',sensors:'Sensori',apps:'App',screen:'Schermo',guard:'Sorveglianza'};
 Array.prototype.forEach.call(document.querySelectorAll('[data-v]'),function(b){b.onclick=function(){
   Object.keys(names).forEach(function(v){el(v).hidden=v!==b.dataset.v;document.querySelector('[data-v='+v+']').className=v===b.dataset.v?'on':''});
-  el('title').textContent=names[b.dataset.v];if(b.dataset.v==='files')files();unwatch();unlisten();if(b.dataset.v==='camera')cameras();if(b.dataset.v==='cmd'){commands();upstate()}if(b.dataset.v==='net')net();if(b.dataset.v==='server')server();screening++;if(b.dataset.v==='screen')screen(screening);if(b.dataset.v==='apps')applist();if(b.dataset.v==='guard')guard()}});
+  el('title').textContent=names[b.dataset.v];if(b.dataset.v==='files')files();unwatch();unlisten();if(b.dataset.v==='camera')cameras();if(b.dataset.v==='cmd'){commands();upstate();plans()}sensing++;if(b.dataset.v==='sensors')sensors(sensing);if(b.dataset.v==='net')net();if(b.dataset.v==='server')server();screening++;if(b.dataset.v==='screen')screen(screening);if(b.dataset.v==='apps')applist();if(b.dataset.v==='guard')guard()}});
 el('login').onsubmit=function(e){e.preventDefault();save(el('key').value.trim().toLowerCase());el('bad').textContent='';load()};
 el('ring').onclick=function(){api('POST','/api/ring')};el('stop').onclick=function(){api('POST','/api/stop')};
 el('out').onclick=function(){logout()};
@@ -320,6 +398,6 @@ el('file').onchange=el('folder').onchange=function(e){upload(e.target.files);e.t
 var drop=el('drop');
 drop.ondragover=function(e){e.preventDefault();drop.className='over'};drop.ondragleave=function(){drop.className=''};
 drop.ondrop=function(e){e.preventDefault();drop.className='';upload(e.dataTransfer.files)};
-load();setInterval(load,5000);
+load();setInterval(load,5000);setInterval(function(){if(key&&!document.hidden&&!el('cmd').hidden&&!el('app').hidden)commands(true)},5000);
 </script></body></html>
 """

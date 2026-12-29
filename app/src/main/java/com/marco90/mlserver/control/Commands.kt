@@ -140,6 +140,7 @@ class Commands(private val ctx: Context, private val sensors: Sensors) {
                 system(Settings.System.SCREEN_OFF_TIMEOUT, seconds.coerceIn(15, 1800) * 1000)
                 Response.text(200, "ok")
             }
+            "GET" to "clipboard" -> ClipReader.read(ctx)
             "POST" to "clipboard" -> {
                 val text = if (r.length in 1..200_000) body(r) else r.query["text"].orEmpty()
                 if (text.isEmpty()) return Response.text(400, "Testo vuoto")

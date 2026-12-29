@@ -31,6 +31,7 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
     private var builder: CaptureRequest.Builder? = null
     private var zoom = 1f
     private var exposure = 0
+    private var torch = false
     private var focus = -1f // -1: automatico, 0..1: da lontano a vicino
     private var session = 0
     @Volatile private var latest: ByteArray? = null
@@ -44,7 +45,7 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
     /** Un fotogramma per la sorveglianza, con le regolazioni di base. */
     fun grab(id: String): ByteArray? {
         if (id !in manager.cameraIdList) return null
-        adjust(1f, 0, -1f)
+        adjust(1f, 0, -1f, false)
         return frame(id)
     }
 
@@ -68,7 +69,7 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
                 val id = r.query["id"].orEmpty()
                 if (id !in manager.cameraIdList) return Response.text(404, "Fotocamera non trovata")
                 viewed = SystemClock.elapsedRealtime()
-                adjust(r.query["zoom"]?.toFloatOrNull() ?: 1f, r.query["ev"]?.toIntOrNull() ?: 0, r.query["focus"]?.toFloatOrNull() ?: -1f)
+                adjust(r.query["zoom"]?.toFloatOrNull() ?: 1f, r.query["ev"]?.toIntOrNull() ?: 0, r.query["focus"]?.toFloatOrNull() ?: -1f, r.query["torch"] == "1")
                 val jpeg = frame(id) ?: return Response.text(503, "Fotocamera non disponibile")
                 Response(200, "image/jpeg", emptyMap(), jpeg)
             }
@@ -88,7 +89,7 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
             val ev = info.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
             JSONObject().put("id", id).put("name", "$name ($id)").put("zoom", maxZoom(info).toDouble())
                 .put("evMin", ev?.lower ?: 0).put("evMax", ev?.upper ?: 0)
-                .put("focus", nearest(info) > 0f)
+                .put("focus", nearest(info) > 0f).put("torch", hasTorch(info))
         }
         return JSONArray(cameras).toString()
     }
@@ -98,6 +99,8 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
         info.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)?.upper ?: 1f
     )
 
+    private fun hasTorch(info: CameraCharacteristics) = info.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+
     /** Distanza minima di messa a fuoco in diottrie; 0 se il fuoco è fisso. */
     private fun nearest(info: CameraCharacteristics) = info.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
 
@@ -105,6 +108,9 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
     private fun tune(info: CameraCharacteristics, request: CaptureRequest.Builder) {
         val z = zoom.coerceIn(1f, maxZoom(info))
         request.set(CaptureRequest.CONTROL_ZOOM_RATIO, z)
+        if (hasTorch(info)) request.set(
+            CaptureRequest.FLASH_MODE, if (torch) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF
+        )
         if (nearest(info) > 0f) {
             if (focus < 0f) request.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
             else {
@@ -118,8 +124,9 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
     }
 
     @Synchronized
-    private fun adjust(newZoom: Float, newExposure: Int, newFocus: Float) {
-        if (newZoom == zoom && newExposure == exposure && newFocus == focus) return
+    private fun adjust(newZoom: Float, newExposure: Int, newFocus: Float, newTorch: Boolean) {
+        if (newZoom == zoom && newExposure == exposure && newFocus == focus && newTorch == torch) return
+        torch = newTorch
         focus = newFocus
         zoom = newZoom
         exposure = newExposure
@@ -211,6 +218,7 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
         builder = null
         reader = null
         latest = null
+        torch = false
         if (current != null) watching(false)
         current = null
     }

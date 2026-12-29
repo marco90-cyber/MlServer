@@ -29,6 +29,7 @@ object AccessLog {
             "POST /api/cmd/ringer" -> "Suoneria cambiata"
             "POST /api/cmd/dnd" -> if (query["on"] == "1") "Non disturbare acceso" else "Non disturbare spento"
             "POST /api/cmd/brightness", "POST /api/cmd/timeout" -> "Impostazioni dello schermo cambiate"
+            "GET /api/cmd/clipboard" -> "Ha letto gli appunti"
             "POST /api/cmd/clipboard" -> "Testo mandato negli appunti"
             "POST /api/cmd/open" -> "Link aperto: " + query["url"].orEmpty().take(80)
             "POST /api/cmd/plans/add" -> "Comando programmato: " + query["name"].orEmpty().take(80)

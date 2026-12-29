@@ -82,6 +82,8 @@
         </provider>
         <activity android:name=".control.WakeActivity" android:exported="false" android:excludeFromRecents="true"
             android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity android:name=".control.ClipboardActivity" android:exported="false" android:excludeFromRecents="true"
+            android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".control.MessageActivity" android:exported="false" android:excludeFromRecents="true"
             android:launchMode="singleInstance" android:taskAffinity="" android:theme="@style/Theme.MlServer" />
         <activity android:name=".control.ProjectionActivity" android:exported="false" android:excludeFromRecents="true"
