@@ -33,7 +33,7 @@ fun notification(ctx: Context, channel: String, title: String, text: String, hig
     nm.createNotificationChannel(NotificationChannel(channel, channel,
         if (high) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW))
     val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-    return Notification.Builder(ctx, channel).setSmallIcon(R.drawable.ic_fg).setContentTitle(title)
+    return Notification.Builder(ctx, channel).setSmallIcon(R.drawable.ic_mono).setContentTitle(title)
         .setContentText(text).setContentIntent(open).setAutoCancel(high).build()
 }
 
