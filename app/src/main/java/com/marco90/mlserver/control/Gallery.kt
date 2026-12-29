@@ -19,19 +19,19 @@ import java.security.SecureRandom
 class Gallery(private val ctx: Context) {
     private val password = ByteArray(24).also { SecureRandom().nextBytes(it) }.let { Base64.encodeToString(it, Base64.NO_WRAP) }
     private var server: HttpServer? = null
-    private var options = false to false
+    private var hidden = false
 
     @Synchronized
     private fun port(): Int {
         val s = AppSettings.get(ctx)
-        val wanted = s.netReadOnly to s.netShowHidden
-        if (server == null || wanted != options) {
+        val wanted = s.netShowHidden
+        if (server == null || wanted != hidden) {
             server?.stop()
             server = null
             val page = ctx.assets.open("web.html").bufferedReader().use { it.readText() }
-            server = HttpServer(0, ROOT, "pannello", password, wanted.second, wanted.first, page, "127.0.0.1")
+            server = HttpServer(0, ROOT, "pannello", password, wanted, page, "127.0.0.1")
                 .also { it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false) }
-            options = wanted
+            hidden = wanted
         }
         Indexer.start(ctx)
         return server!!.listeningPort

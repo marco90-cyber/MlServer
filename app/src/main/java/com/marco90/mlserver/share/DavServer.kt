@@ -20,7 +20,6 @@ class DavServer(
     private val tree: ShareTree,
     private val user: String,
     private val password: String,
-    private val readOnly: Boolean,
     private val changed: (File) -> Unit = {},
 ) {
     private val realm = "MlServer"
@@ -59,8 +58,6 @@ class DavServer(
 
         val vpath = r.path
         val file = tree.resolve(vpath) ?: return HttpReply(403)
-        val writes = r.method in setOf("PUT", "DELETE", "MKCOL", "MOVE", "COPY", "PROPPATCH")
-        if (writes && readOnly) return HttpReply(403)
         return when (r.method) {
             "PROPFIND" -> propfind(r, vpath, file)
             "PROPPATCH" -> proppatch(vpath)
@@ -218,7 +215,7 @@ class DavServer(
     private fun lock(vpath: String, file: File): HttpReply {
         var code = 200
         if (!file.exists()) {
-            if (readOnly || file.parentFile?.isDirectory != true || !file.createNewFile()) return HttpReply(403)
+            if (file.parentFile?.isDirectory != true || !file.createNewFile()) return HttpReply(403)
             code = 201
         }
         val token = "opaquelocktoken:${UUID.randomUUID()}"

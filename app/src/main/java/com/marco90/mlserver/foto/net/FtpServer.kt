@@ -1,6 +1,5 @@
 package com.marco90.mlserver.foto.net
 
-import com.marco90.mlserver.foto.data.AppLog
 import com.marco90.mlserver.foto.data.COPY_BUFFER
 import java.io.BufferedReader
 import java.io.BufferedWriter
@@ -34,7 +33,6 @@ class FtpServer(
     private val userName: String,
     private val password: String,
     private val showHidden: Boolean,
-    private val readOnly: Boolean,
     private val onClients: (Int) -> Unit,
 ) {
     private var server: ServerSocket? = null
@@ -118,12 +116,6 @@ class FtpServer(
                 "NOOP" -> { reply("200 OK"); return true }
             }
             if (!authed) { reply("530 Please login with USER and PASS"); return true }
-            if (readOnly && cmd in WRITES) {
-                rest = 0
-                AppLog.w("Rete", "Rifiutato $cmd ${arg.substringAfterLast('/')}: il server è in sola lettura")
-                reply("550 Permission denied (read-only)")
-                return true
-            }
             when (cmd) {
                 "PWD", "XPWD" -> reply("257 \"${cwd.replace("\"", "\"\"")}\"")
                 "CWD", "XCWD" -> {
@@ -289,7 +281,7 @@ class FtpServer(
                     // SITE RMEMPTY <cartella>: toglie solo una cartella vuota (spostamenti senza perdere file nascosti)
                     if (arg.startsWith("RMEMPTY ", ignoreCase = true)) {
                         val dir = resolve(arg.substringAfter(' '))
-                        if (!readOnly && dir != null && dir.isDirectory && !fs.isRoot(dir) && dir.delete()) { Net.scan(dir); reply("200 Removed") }
+                        if (dir != null && dir.isDirectory && !fs.isRoot(dir) && dir.delete()) { Net.scan(dir); reply("200 Removed") }
                         else reply("550 Folder not empty")
                         return true
                     }
@@ -365,8 +357,6 @@ class FtpServer(
     }
 
     private companion object {
-        /** Comandi che modificano i file: rifiutati in sola lettura. */
-        val WRITES = setOf("MFMT", "STOR", "APPE", "DELE", "MKD", "XMKD", "RMD", "XRMD", "RNFR", "RNTO")
         /** Opzioni in stile "ls" prima del percorso. */
         val LIST_OPTIONS = Regex("^(-[A-Za-z]+(\\s+|$))+")
     }

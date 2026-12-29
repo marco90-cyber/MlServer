@@ -110,19 +110,19 @@ class NetService : Service() {
         foreground("Avvio…")
         Tailscale.requestConnect(this) // così il server è raggiungibile anche fuori casa
         if (s.netFtp) try {
-            ftp = FtpServer(ROOT, s.netPort, user, pwd, s.netShowHidden, s.netReadOnly) { n -> ftpClients = n }.also { it.start() }
+            ftp = FtpServer(ROOT, s.netPort, user, pwd, s.netShowHidden) { n -> ftpClients = n }.also { it.start() }
             ftpUrl = "ftp://${ip ?: "?"}:${s.netPort}"
             Discovery.register(this, s.netPort)
         } catch (e: Exception) { error = "FTP: porta ${s.netPort} non disponibile (${e.message})" }
         if (s.netHttp) try {
-            http = HttpServer(s.netPort + 1, ROOT, user, pwd, s.netShowHidden, s.netReadOnly,
+            http = HttpServer(s.netPort + 1, ROOT, user, pwd, s.netShowHidden,
                 assets.open("web.html").bufferedReader().use { it.readText() }).also { it.startServer() }
             httpUrl = "http://${ip ?: "?"}:${s.netPort + 1}"
         } catch (e: Exception) { error = (error?.plus("\n") ?: "") + "Browser: porta ${s.netPort + 1} non disponibile (${e.message})" }
 
         val tree = PhoneTree(ROOT, s.netShowHidden)
         if (s.netDav) try {
-            dav = DavServer(s.netPort + 2, tree, user, pwd, s.netReadOnly) { Net.scan(it) }.also { it.start() }
+            dav = DavServer(s.netPort + 2, tree, user, pwd) { Net.scan(it) }.also { it.start() }
             davUrl = "http://${ip ?: "?"}:${s.netPort + 2}"
         } catch (e: Exception) {
             dav = null

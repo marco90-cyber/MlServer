@@ -430,7 +430,7 @@ const OPENABLE = /\.(mp4|m4v|webm|mov|mp3|m4a|aac|flac|ogg|opus|wav|jpe?g|png|gi
 const kind = name => Object.keys(KINDS).find(k => KINDS[k].test(name)) || 'file';
 
 // ---- File (da Homedroid, adattato) ------------------------------------------------------
-const files = {path: location.hash ? decodeURIComponent(location.hash.slice(1)) : '', entries: [], sort: 'name', desc: false, uploads: [], active: null, readOnly: false};
+const files = {path: location.hash ? decodeURIComponent(location.hash.slice(1)) : '', entries: [], sort: 'name', desc: false, uploads: [], active: null};
 const bytes = n => { if (n < 1000) return n + ' B'; const u = ['kB', 'MB', 'GB', 'TB']; let v = n, i = -1; do { v /= 1000; i++; } while (v >= 1000 && i < 3); return (v >= 100 ? v.toFixed(0) : v.toFixed(1)).replace('.', ',') + ' ' + u[i]; };
 const dateFmt = new Intl.DateTimeFormat('it', {dateStyle: 'medium', timeStyle: 'short'});
 // Dal pannello di controllo la pagina sta sotto /foto, altrimenti alla radice
@@ -457,12 +457,7 @@ async function renderFiles() {
   try { d = await (await api('/api/list?path=' + q(files.path))).json(); }
   catch (e) { toast(e.message, true); if (files.path) goFiles(''); return; }
   files.entries = d.entries;
-  files.readOnly = d.readOnly;
-  $('#selDel').classList.toggle('hidden', d.readOnly);
-  $('#vDel').classList.toggle('hidden', d.readOnly);
-  $$('[data-act="mkdir"], [data-act="pickDir"], [data-act="pickFiles"]').forEach(b => b.classList.toggle('hidden', d.readOnly));
-  $('#fHint').classList.toggle('hidden', d.readOnly);
-  $('#fFree').textContent = bytes(d.free) + ' liberi' + (d.readOnly ? ' · sola lettura' : '');
+  $('#fFree').textContent = bytes(d.free) + ' liberi';
   const parts = files.path ? files.path.split('/') : [];
   setHTML($('#fCrumbs'), ['<a role="link" tabindex="0" data-act="cd" data-path="">Memoria principale</a>']
     .concat(parts.map((p, i) => `<span class="sep">/</span><a role="link" tabindex="0" data-act="cd" data-path="${esc(parts.slice(0, i + 1).join('/'))}">${esc(p)}</a>`)).join(''));
@@ -479,7 +474,7 @@ function drawFiles() {
   setHTML($('#fRows'), (files.path ? `<tr><td colspan="4"><div class="fname"><span class="ficon">${icon('up')}</span><a role="link" tabindex="0" data-act="cd" data-path="${esc(parent)}">Cartella superiore</a></div></td></tr>` : '')
     + list.map(e => {
       const p = join(files.path, e.name), k = e.dir ? 'dir' : kind(e.name), url = esc(fUrl(p));
-      const edit = !files.readOnly && !e.volume;
+      const edit = !e.volume;
       return `<tr>
         <td><div class="fname"><span class="ficon ${k}">${icon(e.dir ? 'folder' : k)}</span>${e.dir
           ? `<a role="link" tabindex="0" data-act="cd" data-path="${esc(p)}" translate="no">${esc(e.name)}</a>`
@@ -521,7 +516,7 @@ async function removeFile(p, dir) {
 
 // Un caricamento alla volta, il file inviato così com'è e scritto subito su disco.
 function queueUploads(items) {
-  if (!items.length || files.readOnly) return;
+  if (!items.length) return;
   const base = files.path;
   for (const {file, rel} of items) {
     const parts = (rel || file.name).split('/'), name = parts.pop();

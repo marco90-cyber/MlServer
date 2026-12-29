@@ -20,7 +20,6 @@ class HttpServer(
     private val userName: String,
     private val password: String,
     private val showHidden: Boolean,
-    private val readOnly: Boolean,
     /** La pagina web (assets/web.html). */
     private val webPage: String,
     /** null: tutte le interfacce. */
@@ -118,7 +117,6 @@ class HttpServer(
 
     /** Rinomina (name) o sposta in un'altra cartella (to). */
     private fun move(s: IHTTPSession): Response {
-        if (readOnly) return text(Response.Status.FORBIDDEN, "Sola lettura")
         if (s.method != Method.POST) return text(Response.Status.METHOD_NOT_ALLOWED, "Usa POST")
         s.parseBody(HashMap())
         val f = resolve(param(s, "path") ?: "")
@@ -154,7 +152,6 @@ class HttpServer(
      * così il telefono vede avanzamento e velocità mentre arriva e non serve una copia temporanea.
      */
     private fun put(s: IHTTPSession): Response {
-        if (readOnly) return newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain", "Sola lettura")
         if (s.method != Method.POST && s.method != Method.PUT) return newFixedLengthResponse(Response.Status.METHOD_NOT_ALLOWED, "text/plain", "Usa POST")
         val base = resolve(param(s, "path") ?: "/")
         if (base == null || !base.isDirectory) return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Cartella non trovata")
@@ -191,7 +188,6 @@ class HttpServer(
     }
 
     private fun mkdir(s: IHTTPSession): Response {
-        if (readOnly) return newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain", "Sola lettura")
         s.parseBody(HashMap())
         val dir = resolve(param(s, "path") ?: "/")
         val name = param(s, "name")?.trim().orEmpty()
@@ -201,7 +197,6 @@ class HttpServer(
     }
 
     private fun delete(s: IHTTPSession): Response {
-        if (readOnly) return newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain", "Sola lettura")
         s.parseBody(HashMap())
         val f = resolve(param(s, "path") ?: "")
         if (f == null || fs.isRoot(f)) return newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "Percorso non valido")
@@ -251,7 +246,7 @@ class HttpServer(
                 .put("size", if (f.isDirectory) 0L else f.length()).put("modified", f.lastModified())
                 .put("volume", f.isDirectory && fs.isRoot(f))
         )
-        val json = org.json.JSONObject().put("free", dir.usableSpace).put("readOnly", readOnly).put("entries", entries)
+        val json = org.json.JSONObject().put("free", dir.usableSpace).put("entries", entries)
         return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", json.toString()).apply {
             addHeader("Cache-Control", "no-store")
         }

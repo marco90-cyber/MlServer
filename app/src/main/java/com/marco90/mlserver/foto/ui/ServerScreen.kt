@@ -141,10 +141,6 @@ fun ServerScreen(onBack: () -> Unit) {
                         Text(if (st.running) "Arresta" else "Avvia", modifier = Modifier.padding(start = 6.dp), fontWeight = FontWeight.SemiBold)
                     }
                 }
-                if (st.running && s.netReadOnly) Text(
-                    "Sola lettura attiva: gli altri dispositivi non possono inviare file. Per riceverli arresta il servizio e spegni «Sola lettura» nelle Opzioni qui sotto.",
-                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = cs.error
-                )
                 if (st.running) {
                     st.ftpUrl?.let { Address("FTP", it) }
                     st.httpUrl?.let { Address("BROWSER", it) }
@@ -206,7 +202,6 @@ fun ServerScreen(onBack: () -> Unit) {
                 }
                 MLGroup("Opzioni") {
                     MLSwitchRow("Mostra file nascosti", null, s.netShowHidden, icon = Icons.Outlined.Visibility) { if (editable) s.netShowHidden = it }
-                    MLSwitchRow("Sola lettura", "Gli altri possono solo scaricare", s.netReadOnly, icon = Icons.Outlined.Lock) { if (editable) s.netReadOnly = it }
                 }
             }
             if (s.netDlna) DlnaFoldersCard(s, !st.running)

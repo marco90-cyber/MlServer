@@ -20,7 +20,6 @@ class AppSettings private constructor(ctx: Context) {
     var netPassword by str("net_password", "0000")
     var netRandomPassword by bool("net_random_password", false)
     var netShowHidden by bool("net_show_hidden", false)
-    var netReadOnly by bool("net_read_only", false)
     // FTP e browser sono alternativi: si sceglie uno dei due
     var netDav by bool("net_dav", false)
     var netDlna by bool("net_dlna", false)
