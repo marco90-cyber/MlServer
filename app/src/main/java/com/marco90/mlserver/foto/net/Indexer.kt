@@ -33,6 +33,8 @@ object Indexer {
     private val once = LinkedHashSet<File>()
     private val known = HashMap<String, String>()
     private var loaded = false
+    /** Foto rovinate o incomplete: non si riprovano fino al riavvio dell'app (o se la misura cambia). */
+    private val broken = HashSet<String>()
 
     private val store get() = File(app.filesDir, "analisi.txt")
     private val prefs get() = app.getSharedPreferences("analisi", Context.MODE_PRIVATE)
@@ -116,7 +118,7 @@ object Indexer {
     }
 
     private fun analyze(dir: File) {
-        val todo = images(dir).sortedByDescending { it.lastModified() }.filter { synchronized(lock) { key(it) !in known } }
+        val todo = images(dir).sortedByDescending { it.lastModified() }.filter { synchronized(lock) { key(it).let { k -> k !in known && k !in broken } } }
         if (todo.isEmpty()) return
         val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val labeler = ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.7f).build())
@@ -132,6 +134,9 @@ object Indexer {
                         known[key] = "$things\t$text"
                         store.appendText("$key\t$things\t$text\n")
                     }
+                } catch (e: ImageDecoder.DecodeException) {
+                    synchronized(lock) { broken += key(f) }
+                    AppLog.w("Analisi", "${f.path.removePrefix(ROOT.path)} è rovinata o incompleta (${f.length()} byte): ${e.message}")
                 } catch (e: Throwable) {
                     AppLog.w("Analisi", "${f.name} non analizzata: ${e.message}")
                 }

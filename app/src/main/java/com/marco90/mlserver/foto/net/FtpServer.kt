@@ -1,5 +1,6 @@
 package com.marco90.mlserver.foto.net
 
+import com.marco90.mlserver.foto.data.AppLog
 import com.marco90.mlserver.foto.data.COPY_BUFFER
 import java.io.BufferedReader
 import java.io.BufferedWriter
@@ -117,6 +118,12 @@ class FtpServer(
                 "NOOP" -> { reply("200 OK"); return true }
             }
             if (!authed) { reply("530 Please login with USER and PASS"); return true }
+            if (readOnly && cmd in WRITES) {
+                rest = 0
+                AppLog.w("Rete", "Rifiutato $cmd ${arg.substringAfterLast('/')}: il server è in sola lettura")
+                reply("550 Permission denied (read-only)")
+                return true
+            }
             when (cmd) {
                 "PWD", "XPWD" -> reply("257 \"${cwd.replace("\"", "\"\"")}\"")
                 "CWD", "XCWD" -> {
@@ -195,7 +202,6 @@ class FtpServer(
                     if (f != null && f.exists()) reply("213 ${stamp(f.lastModified())}") else reply("550 File not found")
                 }
                 "MFMT" -> {
-                    if (readOnly) { reply("550 Permission denied (read-only)"); return true }
                     val time = arg.substringBefore(' ')
                     val f = resolve(arg.substringAfter(' '))
                     val ms = try { stampFmt.get()!!.parse(time)?.time } catch (_: Exception) { null }
@@ -226,7 +232,6 @@ class FtpServer(
                 "STOR", "APPE" -> {
                     val offset = rest
                     rest = 0
-                    if (readOnly) { reply("550 Permission denied (read-only)"); return true }
                     val f = resolve(arg) ?: run { reply("550 Invalid path"); return true }
                     reply("150 Ok to send data")
                     val data = openData() ?: run { reply("425 Can't open data connection"); return true }
@@ -251,22 +256,18 @@ class FtpServer(
                     } catch (e: IOException) { h.end(false); reply("426 Connection closed; transfer aborted") }
                 }
                 "DELE" -> {
-                    if (readOnly) { reply("550 Permission denied (read-only)"); return true }
                     val f = resolve(arg)
                     if (f != null && f.isFile && f.delete()) { Net.scan(f); reply("250 Delete operation successful") } else reply("550 Delete operation failed")
                 }
                 "MKD", "XMKD" -> {
-                    if (readOnly) { reply("550 Permission denied (read-only)"); return true }
                     val f = resolve(arg)
                     if (f != null && f.mkdirs()) reply("257 \"${virtual(f)}\" created") else reply("550 Create directory operation failed")
                 }
                 "RMD", "XRMD" -> {
-                    if (readOnly) { reply("550 Permission denied (read-only)"); return true }
                     val f = resolve(arg)
                     if (f != null && f.isDirectory && !fs.isRoot(f) && f.deleteRecursively()) { Net.scan(f); reply("250 Remove directory operation successful") } else reply("550 Delete operation failed")
                 }
                 "RNFR" -> {
-                    if (readOnly) { reply("550 Permission denied (read-only)"); return true }
                     val f = resolve(arg)
                     if (f != null && f.exists() && !fs.isRoot(f)) { renameFrom = f; reply("350 Ready for RNTO") } else reply("550 File not found")
                 }
@@ -364,6 +365,8 @@ class FtpServer(
     }
 
     private companion object {
+        /** Comandi che modificano i file: rifiutati in sola lettura. */
+        val WRITES = setOf("MFMT", "STOR", "APPE", "DELE", "MKD", "XMKD", "RMD", "XRMD", "RNFR", "RNTO")
         /** Opzioni in stile "ls" prima del percorso. */
         val LIST_OPTIONS = Regex("^(-[A-Za-z]+(\\s+|$))+")
     }

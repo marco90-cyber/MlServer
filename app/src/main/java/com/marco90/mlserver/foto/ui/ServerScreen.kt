@@ -141,6 +141,10 @@ fun ServerScreen(onBack: () -> Unit) {
                         Text(if (st.running) "Arresta" else "Avvia", modifier = Modifier.padding(start = 6.dp), fontWeight = FontWeight.SemiBold)
                     }
                 }
+                if (st.running && s.netReadOnly) Text(
+                    "Sola lettura attiva: gli altri dispositivi non possono inviare file. Per riceverli arresta il servizio e spegni «Sola lettura» nelle Opzioni qui sotto.",
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = cs.error
+                )
                 if (st.running) {
                     st.ftpUrl?.let { Address("FTP", it) }
                     st.httpUrl?.let { Address("BROWSER", it) }
