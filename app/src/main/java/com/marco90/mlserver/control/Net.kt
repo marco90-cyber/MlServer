@@ -47,7 +47,7 @@ val serverEvents = Journal("events")
 /** Avvisi automatici che si possono spegnere uno per uno. */
 val ALERT_TYPES = listOf(
     "battery" to "Batteria scarica o carica", "heat" to "Surriscaldamento", "space" to "Memoria quasi piena",
-    "network" to "Rete e Internet", "place" to "Spostamento"
+    "network" to "Rete e Internet", "power" to "Blackout e caricatore", "place" to "Spostamento"
 )
 
 fun alertOn(ctx: Context, id: String) = prefs(ctx).getBoolean("alert_$id", true)

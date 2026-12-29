@@ -16,6 +16,9 @@ I server nuovi che serviranno si aggiungono a questa app.
 - **Controllo remoto**: stato del telefono, rete, file, fotocamera, microfono, schermo, app, sorveglianza.
   Si usa da [MLControl](https://github.com/marco90-cyber/Mlcontrol) o dal browser (porta 8765, con chiave).
   Dal browser, «Foto e galleria» apre anche foto e file, senza un secondo accesso.
+- **Avvisi e automazioni**: riconosce il blackout (spariscono insieme carica e Wi-Fi) e avvisa MLControl dalla
+  rete mobile; regole «se succede questo, fai quello» con giorni e orari, che girano sul server. Si gestiscono
+  da MLControl. Gli avvisi restano sul server finché MLControl non si ricollega.
 
 Fuori casa si usa con Tailscale: i collegamenti non sono cifrati, usarli solo su reti di cui ci si fida.
 

@@ -16,7 +16,19 @@ class Request(
     val query: Map<String, String>,
     val input: InputStream,
     val length: Long
-)
+) {
+    /** Il testo mandato nel corpo della richiesta. */
+    fun body(): String {
+        val bytes = ByteArray(length.toInt())
+        var read = 0
+        while (read < bytes.size) {
+            val n = input.read(bytes, read, bytes.size - read)
+            if (n < 0) break
+            read += n
+        }
+        return String(bytes, 0, read)
+    }
+}
 
 class Response(
     val code: Int,
@@ -153,7 +165,7 @@ class WebServer(
                         runCatching { commands(Request(method, path, query, input, length)) }
                             .getOrElse { Response.text(500, "Comando non riuscito") }
                     method == "GET" && path == "/api/mic" -> mic()
-                    listOf("/api/net", "/api/server", "/api/screen", "/api/apps", "/api/guard", "/api/sensors").any { path.startsWith(it) } ->
+                    listOf("/api/net", "/api/server", "/api/screen", "/api/apps", "/api/guard", "/api/sensors", "/api/alerts", "/api/rules", "/api/power").any { path.startsWith(it) } ->
                         runCatching { extra(Request(method, path, query, input, length)) }
                             .getOrElse { Response.text(500, "Operazione non riuscita") }
                     method == "GET" && path == "/api/log" -> Response.json(log())

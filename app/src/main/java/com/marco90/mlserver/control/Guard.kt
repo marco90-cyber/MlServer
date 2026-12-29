@@ -15,7 +15,7 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 
 /** Sorveglianza: avvisa se la fotocamera vede movimento o il microfono sente rumore. */
-class Guard(private val ctx: Context, private val camera: Camera, private val mic: Mic) {
+class Guard(private val ctx: Context, private val camera: Camera, private val mic: Mic, private val fire: (String) -> Unit) {
     @Volatile private var closed = false
     private val folder = File(ctx.filesDir, "guard").apply { mkdirs() }
 
@@ -72,9 +72,9 @@ class Guard(private val ctx: Context, private val camera: Camera, private val mi
             val changed = gray.indices.count { abs(gray[it] - old[it] - light) > 28 }.toFloat() / gray.size
             if (changed > floatArrayOf(0.12f, 0.05f, 0.02f)[sens] && now - lastAlert > 60000) {
                 lastAlert = now
-                File(folder, "$now.jpg").writeBytes(jpeg)
-                photos().drop(30).forEach { File(folder, "$it.jpg").delete() }
-                Alerts.add(ctx, "Sorveglianza: movimento rilevato")
+                keep(now, jpeg)
+                Alerts.add(ctx, "Sorveglianza: movimento rilevato", photo = now)
+                fire("motion")
             }
         }
     }
@@ -112,6 +112,7 @@ class Guard(private val ctx: Context, private val camera: Camera, private val mi
                 if (level > doubleArrayOf(-20.0, -30.0, -40.0)[sens] && now - lastAlert > 60000) {
                     lastAlert = now
                     Alerts.add(ctx, "Sorveglianza: rumore rilevato")
+                    fire("noise")
                 }
             }
         } finally {
@@ -119,6 +120,26 @@ class Guard(private val ctx: Context, private val camera: Camera, private val mi
             record.release()
         }
         return lastAlert
+    }
+
+    private fun keep(id: Long, jpeg: ByteArray) {
+        File(folder, "$id.jpg").writeBytes(jpeg)
+        photos().drop(30).forEach { File(folder, "$it.jpg").delete() }
+    }
+
+    /** Foto chiesta da un'automazione: arriva come avviso. Va chiamata fuori dal thread principale. */
+    fun snap(): Response {
+        if (!prefs(ctx).getBoolean("camera", false) || !hasCamera(ctx)) return Response.text(409, "Fotocamera spenta sul telefono")
+        if (camera.watched()) return Response.text(409, "Fotocamera già in uso")
+        if (!wakeApp(ctx) { camera.ready }) return Response.text(409, "Fotocamera da riattivare aprendo MlServer")
+        // i primi fotogrammi sono scuri: la fotocamera si sta ancora regolando
+        var jpeg: ByteArray? = null
+        repeat(4) { jpeg = camera.grab(lens) ?: jpeg; Thread.sleep(300) }
+        val shot = jpeg ?: return Response.text(503, "Fotocamera non disponibile")
+        val now = System.currentTimeMillis()
+        keep(now, shot)
+        Alerts.add(ctx, "Foto scattata da un'automazione", photo = now)
+        return Response.text(200, "ok")
     }
 
     private fun photos(): List<Long> = folder.list().orEmpty().mapNotNull { it.removeSuffix(".jpg").toLongOrNull() }.sortedDescending()
@@ -129,7 +150,7 @@ class Guard(private val ctx: Context, private val camera: Camera, private val mi
 
     fun handle(r: Request): Response = when (r.method to r.path) {
         "GET" to "/api/guard" -> Response.json(state())
-        "POST" to "/api/guard/set" -> set(r.query)
+        "POST" to "/api/guard/set" -> change(r.query)
         "POST" to "/api/guard/clear" -> {
             photos().forEach { File(folder, "$it.jpg").delete() }
             Response.text(200, "ok")
@@ -142,7 +163,7 @@ class Guard(private val ctx: Context, private val camera: Camera, private val mi
         else -> Response.text(404, "Non trovato")
     }
 
-    private fun set(query: Map<String, String>): Response {
+    fun change(query: Map<String, String>): Response {
         if (query["motion"] == "1" && !(prefs(ctx).getBoolean("camera", false) && hasCamera(ctx))) {
             return Response.text(409, "Attiva la fotocamera da remoto sul telefono")
         }

@@ -232,7 +232,7 @@ fun snapshot(ctx: Context): JSONObject {
         .put("title", if (attention) "Qualcosa richiede attenzione" else "Tutto a posto")
         .put("note", "${list.count { it.getBoolean("on") }} servizi attivi su ${list.size} · acceso da $awake")
 
-    val result = JSONObject().put("sections", sections).put("alerts", Alerts.all(ctx)).put("tiles", tiles)
+    val result = JSONObject().put("sections", sections).put("alerts", Alerts.recent(ctx, 50)).put("tiles", tiles)
         .put("status", status).put("services", services)
         .put("addresses", JSONArray(addresses())).put("port", PORT)
         .put("phone", "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} · acceso da $awake")

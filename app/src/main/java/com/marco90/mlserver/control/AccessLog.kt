@@ -46,6 +46,11 @@ object AccessLog {
             "POST /api/apps/uninstall" -> "Disinstallazione di " + query["package"].orEmpty()
             "POST /api/apps/install" -> "Installazione di un'app"
             "POST /api/guard/set" -> "Sorveglianza cambiata"
+            "POST /api/rules/save" -> "Automazione salvata"
+            "POST /api/rules/set" -> if (query["on"] == "1") "Automazione accesa" else "Automazione spenta"
+            "POST /api/rules/delete" -> "Automazione eliminata"
+            "POST /api/rules/run" -> "Automazione provata"
+            "POST /api/alerts/clear" -> "Avvisi cancellati"
             "GET /api/mic" -> "Ascolto del microfono"
             "GET /api/camera/list" -> "Ha aperto la fotocamera"
             "GET /api/files/download" -> "Scaricato /$name"

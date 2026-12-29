@@ -57,6 +57,8 @@ class ServerService : Service() {
     private var gallery: Gallery? = null
     private var netWatch: NetWatch? = null
     private var guard: Guard? = null
+    private var rules: Rules? = null
+    private var power: Power? = null
     private var useCamera = false
     private var useMic = false
     private var wake: PowerManager.WakeLock? = null
@@ -84,6 +86,7 @@ class ServerService : Service() {
         override fun run() {
             runCatching { check() }
             runCatching { commands?.plans?.check() }
+            runCatching { rules?.check(battery(this@ServerService)) }
             main.postDelayed(this, 30000)
         }
     }
@@ -108,9 +111,10 @@ class ServerService : Service() {
         if (location.accuracy > 200) return
         val old = place
         if (old == null) place = location
-        else if (old.distanceTo(location) > 500 && alertOn(this, "place")) {
-            Alerts.add(this, "Il telefono si è spostato di ${old.distanceTo(location).toInt()} m")
+        else if (old.distanceTo(location) > 500) {
+            if (alertOn(this, "place")) Alerts.add(this, "Il telefono si è spostato di ${old.distanceTo(location).toInt()} m")
             place = location
+            rules?.fire("moved")
         }
     }
 
@@ -172,7 +176,8 @@ class ServerService : Service() {
         val ear = Mic(this, ::showListening).apply { ready = useMic }
         val meters = Sensors(this)
         val remote = Commands(this, meters)
-        val watchman = Guard(this, eye, ear)
+        val watchman = Guard(this, eye, ear) { rules?.fire(it) }
+        val automations = Rules(this) { command -> act(command, remote, watchman) }
         val photos = Gallery(this)
         val web = WebServer(
             { accessKey(this) },
@@ -189,6 +194,9 @@ class ServerService : Service() {
                     r.path.startsWith("/api/screen") -> ScreenApi.handle(this, r)
                     r.path.startsWith("/api/apps") -> Apps.handle(this, r)
                     r.path.startsWith("/api/guard") -> watchman.handle(r)
+                    r.path.startsWith("/api/alerts") -> Alerts.handle(this, r)
+                    r.path.startsWith("/api/rules") -> automations.handle(r)
+                    r.path == "/api/power" && r.method == "GET" -> Response.json(Power.state(this))
                     r.path.startsWith("/api/sensors") -> meters.handle(r)
                     else -> Center.handle(this, r) { main.postDelayed({ restartServer() }, 1000) }
                 }
@@ -209,11 +217,25 @@ class ServerService : Service() {
         gallery = photos
         clients = web::recentClients
         netWatch = NetWatch(this).apply { start() }
+        rules = automations
+        power = Power(this) { automations.fire(it) }.apply { start() }
         guard = watchman.apply { start() }
         return true
     }
 
+    /** Un'azione delle automazioni; quelle sulla fotocamera richiedono qualche secondo. */
+    private fun act(command: String, remote: Commands, watchman: Guard): Response = when (command.substringBefore('?')) {
+        "ring" -> { main.post { startRing() }; Response.text(200, "ok") }
+        "photo" -> watchman.snap()
+        "guard" -> watchman.change(commandQuery(command))
+        else -> remote.handle(Request("POST", "/api/cmd/" + command.substringBefore('?'), commandQuery(command), "".byteInputStream(), 0))
+    }
+
     private fun stopServer() {
+        power?.stop()
+        power = null
+        rules?.stop()
+        rules = null
         guard?.stop()
         guard = null
         netWatch?.stop()

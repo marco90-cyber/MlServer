@@ -81,7 +81,8 @@ class Commands(private val ctx: Context, private val sensors: Sensors) {
             }
             "POST" to "volume" -> {
                 val stream = streams.firstOrNull { it.first == r.query["stream"] } ?: return Response.text(404, "Volume sconosciuto")
-                val value = r.query["value"]?.toIntOrNull() ?: return Response.text(400, "Valore mancante")
+                val percent = r.query["percent"]?.toIntOrNull()?.let { (audio.getStreamMaxVolume(stream.third) * it / 100f).roundToInt() }
+                val value = r.query["value"]?.toIntOrNull() ?: percent ?: return Response.text(400, "Valore mancante")
                 val done = runCatching {
                     audio.setStreamVolume(stream.third, value.coerceIn(0, audio.getStreamMaxVolume(stream.third)), 0)
                 }
@@ -142,7 +143,7 @@ class Commands(private val ctx: Context, private val sensors: Sensors) {
             }
             "GET" to "clipboard" -> ClipReader.read(ctx)
             "POST" to "clipboard" -> {
-                val text = if (r.length in 1..200_000) body(r) else r.query["text"].orEmpty()
+                val text = if (r.length in 1..200_000) r.body() else r.query["text"].orEmpty()
                 if (text.isEmpty()) return Response.text(400, "Testo vuoto")
                 ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MlServer", text))
                 Response.text(200, "Copiato negli appunti del telefono")
@@ -164,18 +165,6 @@ class Commands(private val ctx: Context, private val sensors: Sensors) {
             }
             else -> Response.text(404, "Non trovato")
         }
-    }
-
-    /** Testo lungo, mandato nel corpo della richiesta. */
-    private fun body(r: Request): String {
-        val bytes = ByteArray(r.length.toInt())
-        var read = 0
-        while (read < bytes.size) {
-            val n = r.input.read(bytes, read, bytes.size - read)
-            if (n < 0) break
-            read += n
-        }
-        return String(bytes, 0, read)
     }
 
     private fun system(name: String, value: Int) = Settings.System.putInt(ctx.contentResolver, name, value)

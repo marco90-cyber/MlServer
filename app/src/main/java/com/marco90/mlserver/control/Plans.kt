@@ -3,7 +3,6 @@ package com.marco90.mlserver.control
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URLDecoder
 import java.util.Calendar
 import java.util.Locale
 
@@ -73,11 +72,8 @@ class Plans(private val ctx: Context, private val execute: (Request) -> Response
     private fun run(plan: JSONObject) {
         val command = plan.getString("cmd")
         val answer = runCatching {
-            execute(Request("POST", "/api/cmd/" + command.substringBefore('?'), parse(command.substringAfter('?', "")), "".byteInputStream(), 0))
+            execute(Request("POST", "/api/cmd/" + command.substringBefore('?'), commandQuery(command), "".byteInputStream(), 0))
         }.getOrNull()
         serverEvents.add(ctx, "Programmato: ${plan.getString("name")}" + if (answer?.code == 200) "" else " (non riuscito)")
     }
-
-    private fun parse(query: String) = query.split('&').filter { '=' in it }
-        .associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
 }
