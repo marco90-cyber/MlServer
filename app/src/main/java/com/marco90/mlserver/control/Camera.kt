@@ -16,8 +16,38 @@ import android.os.SystemClock
 import android.util.Size
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 
 fun hasCamera(ctx: Context) = granted(ctx, Manifest.permission.CAMERA)
+
+/**
+ * Scrive nel JPEG l'orientamento giusto, togliendo quello messo dalla fotocamera:
+ * alcuni telefoni lo segnano solo su certi fotogrammi e l'immagine salta da orizzontale a verticale.
+ */
+internal fun oriented(jpeg: ByteArray, degrees: Int): ByteArray {
+    fun at(i: Int) = jpeg[i].toInt() and 255
+    if (jpeg.size < 4 || at(0) != 0xFF || at(1) != 0xD8) return jpeg
+    val value = when ((degrees % 360 + 360) % 360) { 90 -> 6; 180 -> 3; 270 -> 8; else -> 1 }
+    val out = ByteArrayOutputStream(jpeg.size + 40)
+    out.write(jpeg, 0, 2)
+    // blocco Exif minimo con la sola voce "orientamento" (0x0112)
+    val exif = intArrayOf(
+        0xFF, 0xE1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4D, 0x4D, 0, 0x2A, 0, 0, 0, 8,
+        0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0, 0, 0, 0, 0
+    )
+    exif.forEach { out.write(it) }
+    var i = 2
+    // copia i blocchi prima dell'immagine, tranne gli APP1 (Exif e XMP)
+    while (i + 4 <= jpeg.size && at(i) == 0xFF && at(i + 1) != 0xDA) {
+        if (at(i + 1) == 0xFF) { i++; continue }
+        val length = 2 + (at(i + 2) shl 8 or at(i + 3))
+        if (i + length > jpeg.size) break
+        if (at(i + 1) != 0xE1) out.write(jpeg, i, length)
+        i += length
+    }
+    out.write(jpeg, i, jpeg.size - i)
+    return out.toByteArray()
+}
 
 /** Fotocamera accesa solo mentre qualcuno guarda: si chiude dopo 5 secondi senza richieste. */
 class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) {
@@ -161,13 +191,14 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
             val sizes = info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!.getOutputSizes(ImageFormat.JPEG)
             val size = sizes.filter { it.width <= 1280 }.maxByOrNull { it.width * it.height }
                 ?: sizes.minByOrNull { it.width * it.height } ?: Size(640, 480)
+            val orientation = info.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
             val images = ImageReader.newInstance(size.width, size.height, ImageFormat.JPEG, 2)
             images.setOnImageAvailableListener({ source ->
                 runCatching {
                     source.acquireLatestImage()?.use { image ->
                         val buffer = image.planes[0].buffer
                         val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
-                        if (mine == session) latest = bytes
+                        if (mine == session) latest = oriented(bytes, orientation)
                     }
                 }
             }, handler)
@@ -183,7 +214,8 @@ class Camera(private val ctx: Context, private val watching: (Boolean) -> Unit) 
                             val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                                 addTarget(images.surface)
                                 set(CaptureRequest.JPEG_QUALITY, 60.toByte())
-                                set(CaptureRequest.JPEG_ORIENTATION, info.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0)
+                                // l'orientamento lo scrive oriented(), uguale su ogni fotogramma
+                                set(CaptureRequest.JPEG_ORIENTATION, 0)
                                 tune(info, this)
                             }
                             builder = request
