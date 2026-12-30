@@ -67,7 +67,7 @@ object Alerts {
         "GET" to "/api/alerts" -> {
             val from = r.query["after"]?.toLongOrNull() ?: 0
             val wait = (r.query["wait"]?.toLongOrNull() ?: 0).coerceIn(0, 120)
-            Response.json(JSONObject().put("alerts", after(ctx, from, wait)).toString())
+            Response.json(JSONObject().put("alerts", after(ctx, from, wait)).withPlaces().toString())
         }
         "POST" to "/api/alerts/test" -> {
             val urgent = r.query["urgent"] == "1"

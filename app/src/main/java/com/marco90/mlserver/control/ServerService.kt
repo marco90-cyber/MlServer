@@ -86,6 +86,7 @@ class ServerService : Service() {
         override fun run() {
             runCatching { check() }
             runCatching { commands?.plans?.check() }
+            runCatching { power?.check() }
             runCatching { rules?.check(battery(this@ServerService)) }
             main.postDelayed(this, 30000)
         }

@@ -21,13 +21,15 @@ fun spanText(ms: Long): String {
 
 /**
  * Corrente di casa. Se sparisce solo la carica può essere il cavo; se con la carica sparisce anche
- * il Wi-Fi il router è spento, quindi è un blackout. Tutto gira sul thread principale.
+ * la rete di casa (Wi-Fi o cavo USB verso il router) il router è spento, quindi è un blackout.
+ * Se il telefono è collegato solo con quel cavo, staccarlo dà lo stesso risultato: l'avviso lo dice.
+ * Tutto gira sul thread principale.
  */
 class Power(private val ctx: Context, private val fire: (String) -> Unit) {
     companion object {
-        /** Tempo dato al Wi-Fi per cadere prima di decidere. */
+        /** Tempo dato alla rete per cadere prima di decidere. */
         private const val DECIDE = 20_000L
-        /** Per quanto, dopo il distacco, la caduta del Wi-Fi vale ancora come blackout (router con batteria). */
+        /** Per quanto, dopo il distacco, la caduta della rete vale ancora come blackout (router con batteria). */
         private const val WATCH = 10 * 60_000L
 
         fun state(ctx: Context): String {
@@ -44,6 +46,7 @@ class Power(private val ctx: Context, private val fire: (String) -> Unit) {
     private val wifi = HashSet<Network>()
     private var wifiLostAt = 0L
     private var wifiGone = false
+    private var usbSeen = 0L
 
     private var since
         get() = prefs(ctx).getLong("power_since", 0)
@@ -55,6 +58,24 @@ class Power(private val ctx: Context, private val fire: (String) -> Unit) {
     private var hadWifi
         get() = prefs(ctx).getBoolean("power_wifi", false)
         set(value) = prefs(ctx).edit().putBoolean("power_wifi", value).apply()
+
+    private var hadUsb
+        get() = prefs(ctx).getBoolean("power_usb", false)
+        set(value) = prefs(ctx).edit().putBoolean("power_usb", value).apply()
+
+    /** Tutti i collegamenti con casa che c'erano sono spariti. */
+    private fun cutOff() = (hadWifi || hadUsb) && (!hadWifi || wifi.isEmpty()) && (!hadUsb || !usbLinked())
+
+    /** Il router può resistere qualche minuto se ha una batteria sua. */
+    private fun late() {
+        if (kind == "cable" && cutOff() && !battery(ctx).charging && System.currentTimeMillis() - since < WATCH) blackout()
+    }
+
+    /** Da chiamare spesso: ricorda se c'è il cavo USB verso il router. */
+    fun check() {
+        if (usbLinked()) usbSeen = System.currentTimeMillis()
+        late()
+    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -88,11 +109,11 @@ class Power(private val ctx: Context, private val fire: (String) -> Unit) {
     private val gone = Runnable {
         wifiGone = true
         fire("wifi_lost")
-        // il router può resistere qualche minuto se ha una batteria sua
-        if (kind == "cable" && hadWifi && !battery(ctx).charging && System.currentTimeMillis() - since < WATCH) blackout()
+        late()
     }
 
     fun start() {
+        if (usbLinked()) usbSeen = System.currentTimeMillis()
         val b = battery(ctx)
         // il server è stato fermo mentre la corrente cambiava
         if (since != 0L) {
@@ -124,6 +145,7 @@ class Power(private val ctx: Context, private val fire: (String) -> Unit) {
         kind = ""
         prefs(ctx).edit().putInt("power_level", battery(ctx).level).apply()
         hadWifi = wifi.isNotEmpty() || now - wifiLostAt < 60_000
+        hadUsb = usbLinked() || now - usbSeen < 60_000
         main.removeCallbacks(decide)
         main.postDelayed(decide, DECIDE)
     }
@@ -131,7 +153,7 @@ class Power(private val ctx: Context, private val fire: (String) -> Unit) {
     private fun judge() {
         if (since == 0L || kind.isNotEmpty()) return
         if (battery(ctx).charging) return restored()
-        if (hadWifi && wifi.isEmpty()) return blackout()
+        if (cutOff()) return blackout()
         kind = "cable"
         if (alertOn(ctx, "power")) Alerts.add(ctx, "Caricatore scollegato, batteria ${battery(ctx).level}%")
         fire("unplug")
@@ -140,9 +162,11 @@ class Power(private val ctx: Context, private val fire: (String) -> Unit) {
 
     private fun blackout() {
         kind = "blackout"
-        serverEvents.add(ctx, "Blackout: spariti corrente e Wi-Fi")
+        serverEvents.add(ctx, "Blackout: spariti corrente e rete di casa")
         if (alertOn(ctx, "power")) {
-            Alerts.add(ctx, "Blackout: mancano corrente e Wi-Fi. Batteria ${battery(ctx).level}%", urgent = true)
+            // con il solo cavo USB non si può distinguere un cavo staccato dal router spento
+            val cause = if (hadWifi) "Blackout: mancano corrente e rete di casa" else "Blackout, o cavo USB del router staccato"
+            Alerts.add(ctx, "$cause. Batteria ${battery(ctx).level}%", urgent = true)
         }
         fire("blackout")
     }

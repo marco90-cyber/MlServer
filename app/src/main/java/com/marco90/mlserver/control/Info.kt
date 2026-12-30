@@ -73,6 +73,30 @@ fun addresses(): List<String> = runCatching {
         .mapNotNull { it.hostAddress }
 }.getOrDefault(emptyList())
 
+private val USB_LINK = Regex("(usb|rndis|ncm)\\d+")
+private val HOME_LINK = Regex("(usb|rndis|ncm|eth|br|wlan|swlan|ap)\\d+")
+
+private fun links(names: Regex): List<Pair<String, String>> = runCatching {
+    NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && names.matches(it.name) }
+        .flatMap { link -> link.inetAddresses.toList().filterIsInstance<Inet4Address>().filter { it.isSiteLocalAddress }.map { link.name to it.hostAddress.orEmpty() } }
+}.getOrDefault(emptyList())
+
+/** Il telefono è collegato via USB e condivide la rete (per esempio con il router). */
+fun usbLinked() = links(USB_LINK).isNotEmpty()
+
+/** Indirizzi raggiungibili da casa, prima quello del cavo USB. La rete della SIM e la VPN restano fuori. */
+fun homeAddresses(): List<String> = links(HOME_LINK).sortedBy { if (USB_LINK.matches(it.first)) 0 else 1 }.map { it.second }.distinct()
+
+/** Indirizzo Tailscale (100.64.0.0/10), solo sulla VPN: anche alcuni operatori usano la stessa gamma. */
+fun tailAddress(): String = runCatching {
+    NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && it.name.startsWith("tun") }
+        .flatMap { it.inetAddresses.toList() }.filterIsInstance<Inet4Address>()
+        .firstOrNull { it.address[0].toInt() == 100 && (it.address[1].toInt() and 0xC0) == 64 }?.hostAddress
+}.getOrNull().orEmpty()
+
+/** Da che indirizzi si raggiunge questo telefono: MLControl aggiorna da solo quelli salvati. */
+fun JSONObject.withPlaces(): JSONObject = put("home", JSONArray(homeAddresses())).put("tail", tailAddress())
+
 fun granted(ctx: Context, permission: String) =
     ctx.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
@@ -236,6 +260,7 @@ fun snapshot(ctx: Context): JSONObject {
         .put("status", status).put("services", services)
         .put("addresses", JSONArray(addresses())).put("port", PORT)
         .put("phone", "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} · acceso da $awake")
+    result.withPlaces()
     runCatching { result.put("signal", Net.signal(ctx)) }
     if (loc != null) {
         result.put("map", String.format(Locale.US,
