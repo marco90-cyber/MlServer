@@ -40,6 +40,8 @@ object AccessLog {
             "GET /api/server/report" -> "Ha letto il rapporto"
             "POST /api/screen/tap", "POST /api/screen/swipe" -> return
             "POST /api/screen/fast" -> if (query["on"] == "0") "Schermo fluido spento" else "Ha chiesto lo schermo fluido"
+            "POST /api/screen/copy" -> "Ha copiato un testo dal telefono"
+            "POST /api/screen/paste" -> "Ha incollato un testo sul telefono"
             "POST /api/screen/wake" -> "Ha acceso lo schermo"
             "GET /api/apps" -> "Ha visto le app"
             "POST /api/apps/open" -> "Aperta l'app " + query["package"].orEmpty()

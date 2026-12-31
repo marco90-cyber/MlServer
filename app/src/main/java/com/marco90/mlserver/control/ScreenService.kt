@@ -3,6 +3,8 @@ package com.marco90.mlserver.control
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.NotificationManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -100,6 +102,17 @@ class ScreenService : AccessibilityService() {
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
         return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
     }
+
+    /** Incolla gli appunti nel campo toccato, dove sta il cursore. */
+    fun paste(): Boolean = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        ?.performAction(AccessibilityNodeInfo.ACTION_PASTE) ?: false
+
+    /** Copia negli appunti il testo selezionato, se Android lo indica. */
+    fun copySelection(): Boolean {
+        val field = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        if (field.textSelectionStart < 0 || field.textSelectionStart == field.textSelectionEnd) return false
+        return field.performAction(AccessibilityNodeInfo.ACTION_COPY)
+    }
 }
 
 @Suppress("DEPRECATION")
@@ -162,6 +175,21 @@ object ScreenApi {
             "POST" to "text" ->
                 if (service.type(r.query["t"].orEmpty())) Response.text(200, "ok")
                 else Response.text(409, "Tocca prima un campo di testo")
+            "POST" to "paste" -> {
+                val text = if (r.length in 1..200_000) r.body() else ""
+                if (text.isEmpty()) return Response.text(400, "Testo vuoto o troppo lungo")
+                ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MlServer", text))
+                Response.text(
+                    200,
+                    if (service.paste()) "Incollato sull'altro telefono"
+                    else "Copiato sull'altro telefono: tieni premuto su un campo di testo e scegli Incolla"
+                )
+            }
+            "POST" to "copy" -> {
+                // l'app che copia ha bisogno di un attimo per aggiornare gli appunti
+                if (service.copySelection()) Thread.sleep(250)
+                ClipReader.read(ctx)
+            }
             "POST" to "fast" ->
                 if (r.query["on"] == "0") {
                     ctx.stopService(Intent(ctx, ProjectionService::class.java))
