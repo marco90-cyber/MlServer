@@ -48,6 +48,10 @@ object AccessLog {
             "POST /api/apps/open" -> "Aperta l'app " + query["package"].orEmpty()
             "POST /api/apps/uninstall" -> "Disinstallazione di " + query["package"].orEmpty()
             "POST /api/apps/install" -> "Installazione di un'app"
+            "POST /api/share/start" -> "Condivisione avviata"
+            "POST /api/share/stop" -> "Condivisione arrestata"
+            "POST /api/share/set" -> "Condivisione cambiata"
+            "POST /api/share/sd" -> "Backup spostato sulla scheda SD"
             "POST /api/guard/set" -> "Sorveglianza cambiata"
             "POST /api/rules/save" -> "Automazione salvata"
             "POST /api/rules/set" -> if (query["on"] == "1") "Automazione accesa" else "Automazione spenta"

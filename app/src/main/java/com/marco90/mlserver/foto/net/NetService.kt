@@ -75,6 +75,12 @@ class NetService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_RESTART) {
+            // impostazioni cambiate dal pannello web: il servizio resta in primo piano mentre i server ripartono
+            stopAll()
+            handler.postDelayed({ if (!anyServer()) startAll() }, 700)
+            return START_STICKY
+        }
         if (anyServer()) return START_STICKY
         startAll()
         return START_STICKY
@@ -265,6 +271,7 @@ class NetService : Service() {
     companion object {
         const val ACTION_START = "start"
         const val ACTION_STOP = "stop"
+        const val ACTION_RESTART = "restart"
         private const val CHANNEL = "net"
         private const val ID = 42
     }

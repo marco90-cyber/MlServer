@@ -21,7 +21,8 @@ I server nuovi che serviranno si aggiungono a questa app.
   da MLControl o dal pannello web. Gli avvisi restano sul server finché MLControl non si ricollega.
 
 - **Pannello web** (`http://indirizzo:8765`): comandi rapidi, schermo con tastiera e mouse del computer, file con
-  miniature e selezione multipla, avvisi e automazioni, più server, tema e colore. La pagina è `assets/panel.html`.
+  miniature e selezione multipla, avvisi e automazioni, più server, tema e colore,
+  camera con foto e registrazione, condivisione (FTP, disco di rete, TV, scheda SD). La pagina è `assets/panel.html`.
 
 Fuori casa si usa con Tailscale: i collegamenti non sono cifrati, usarli solo su reti di cui ci si fida.
 

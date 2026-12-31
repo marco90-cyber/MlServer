@@ -197,6 +197,7 @@ class ServerService : Service() {
                     r.path.startsWith("/api/apps") -> Apps.handle(this, r)
                     r.path.startsWith("/api/guard") -> watchman.handle(r)
                     r.path.startsWith("/api/alerts") -> Alerts.handle(this, r)
+                    r.path.startsWith("/api/share") -> Share.handle(this, r)
                     r.path.startsWith("/api/rules") -> automations.handle(r)
                     r.path == "/api/power" && r.method == "GET" -> Response.json(Power.state(this))
                     r.path.startsWith("/api/sensors") -> meters.handle(r)

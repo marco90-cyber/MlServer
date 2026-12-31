@@ -12,7 +12,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>MlServer · Foto</title>
-<script>document.documentElement.dataset.skin = matchMedia('(prefers-color-scheme: dark)').matches ? 'homedroid-dark' : 'homedroid-light';</script>
+<script>
+(function () {
+  var root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)').matches, get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  // dentro il pannello di MlServer usa lo stesso tema e lo stesso colore
+  var panel = location.pathname.indexOf('/foto') === 0, mode = panel ? get('ml-theme') : null;
+  if (mode === 'light') dark = false; else if (mode === 'dark' || mode === 'oled') dark = true;
+  root.dataset.skin = dark ? 'homedroid-dark' : 'homedroid-light';
+  if (panel) {
+    var colors = {verde:['Verde','#15773a','#6fdc9a'],indaco:['Indaco','#4f46e5','#a6a2ff'],blu:['Blu','#1b62c4','#7fb2ff'],ciano:['Ciano','#0b7285','#66d3e6'],viola:['Viola','#7c3aed','#c4a5ff'],rosa:['Rosa','#be185d','#ff9cc5'],arancio:['Arancio','#a84b08','#ffb066'],rosso:['Rosso','#b91c1c','#ff9b94']};
+    root.style.setProperty('--accent', (colors[get('ml-color')] || colors.verde)[dark ? 2 : 1]);
+    if (mode === 'oled') { root.style.setProperty('--bg', '#000'); root.style.setProperty('--surface', '#0a0b0b'); }
+  }
+})();
+</script>
 <style>
 /* Design tokens. Colour tokens come from the active theme (see Themes below); the rest follow the Customize panel. */
 :root {
