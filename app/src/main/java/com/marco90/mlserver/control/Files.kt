@@ -43,6 +43,7 @@ class FileBrowser(private val ctx: Context) {
             "GET" to "" -> list(f)
             "GET" to "/download" -> download(f)
             "GET" to "/space" -> space(base)
+            "GET" to "/search" -> search(base, f, r.query["q"].orEmpty().trim())
             "PUT" to "" -> upload(r, f)
             "POST" to "/mkdir" ->
                 if (f.exists()) Response.text(409, "Esiste già")
@@ -84,6 +85,28 @@ class FileBrowser(private val ctx: Context) {
                     .put("size", if (f.isDirectory) 0 else f.length()).put("modified", f.lastModified())
             }
         return Response.json(JSONObject().put("free", dir.usableSpace).put("entries", JSONArray(entries)).toString())
+    }
+
+    /** File e cartelle sotto [dir] con [text] nel nome, al massimo 300. */
+    private fun search(base: File, dir: File, text: String): Response {
+        if (text.length < 2) return Response.text(400, "Scrivi almeno due lettere")
+        if (!dir.isDirectory) return Response.text(404, "Cartella non trovata")
+        val found = JSONArray()
+        val start = dir.toPath()
+        fun add(path: Path, attrs: BasicFileAttributes): FileVisitResult {
+            if (path != start && path.fileName.toString().contains(text, ignoreCase = true)) found.put(
+                JSONObject().put("name", base.toPath().relativize(path).toString()).put("dir", attrs.isDirectory)
+                    .put("size", if (attrs.isDirectory) 0 else attrs.size()).put("modified", attrs.lastModifiedTime().toMillis())
+            )
+            return if (found.length() >= 300) FileVisitResult.TERMINATE else FileVisitResult.CONTINUE
+        }
+        Files.walkFileTree(start, object : SimpleFileVisitor<Path>() {
+            override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes) = add(dir, attrs)
+            override fun visitFile(file: Path, attrs: BasicFileAttributes) = add(file, attrs)
+            override fun visitFileFailed(file: Path, exc: IOException) = FileVisitResult.CONTINUE
+            override fun postVisitDirectory(dir: Path, exc: IOException?) = FileVisitResult.CONTINUE
+        })
+        return Response.json(JSONObject().put("entries", found).toString())
     }
 
     /** Spazio totale, per tipo di file e i file più grandi. */

@@ -103,6 +103,61 @@ class ScreenService : AccessibilityService() {
         return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
     }
 
+    private fun focused() = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+
+    /**
+     * Cambia il testo del campo toccato partendo dal cursore: [edit] riceve testo e selezione e
+     * restituisce testo e cursore nuovi, o null per non cambiare niente. Restituisce il problema, o null.
+     */
+    private fun change(edit: (String, Int, Int) -> Pair<String, Int>?): String? {
+        val field = focused()?.takeIf { it.isEditable } ?: return "Tocca prima un campo di testo"
+        // delle password Android dà solo i pallini: riscriverle le rovinerebbe
+        if (field.isPassword) return "Nei campi password usa Incolla"
+        val old = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
+        val a = field.textSelectionStart.takeIf { it in 0..old.length } ?: old.length
+        val b = field.textSelectionEnd.takeIf { it in 0..old.length } ?: a
+        val (text, cursor) = edit(old, minOf(a, b), maxOf(a, b)) ?: return null
+        if (text != old) {
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+            if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return "Questo campo non accetta il testo"
+        }
+        val args = Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor)
+        }
+        field.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, args)
+        return null
+    }
+
+    /** Scrive [text] dove sta il cursore, senza cancellare il resto. */
+    fun insert(text: String): String? = change { old, a, b -> old.replaceRange(a, b, text) to a + text.length }
+
+    /** Tasti della tastiera del computer. */
+    fun press(key: String): String? = when (key) {
+        "backspace" -> change { old, a, b ->
+            val from = if (a < b || a == 0) a else old.offsetByCodePoints(a, -1)
+            old.removeRange(from, b) to from
+        }
+        "delete" -> change { old, a, b ->
+            val to = if (a < b || b == old.length) b else old.offsetByCodePoints(b, 1)
+            old.removeRange(a, to) to a
+        }
+        "left" -> change { old, a, _ -> old to if (a == 0) 0 else old.offsetByCodePoints(a, -1) }
+        "right" -> change { old, _, b -> old to if (b == old.length) b else old.offsetByCodePoints(b, 1) }
+        "start" -> change { old, _, _ -> old to 0 }
+        "end" -> change { old, _, _ -> old to old.length }
+        "enter" -> {
+            val field = focused()
+            when {
+                field == null -> "Tocca prima un campo di testo"
+                field.isMultiLine -> insert("\n")
+                field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) -> null
+                else -> "Questo campo non accetta Invio"
+            }
+        }
+        else -> "Tasto sconosciuto"
+    }
+
     /** Incolla gli appunti nel campo toccato, dove sta il cursore. */
     fun paste(): Boolean = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         ?.performAction(AccessibilityNodeInfo.ACTION_PASTE) ?: false
@@ -175,6 +230,11 @@ object ScreenApi {
             "POST" to "text" ->
                 if (service.type(r.query["t"].orEmpty())) Response.text(200, "ok")
                 else Response.text(409, "Tocca prima un campo di testo")
+            "POST" to "type" -> {
+                val text = if (r.length in 1..20_000) r.body() else return Response.text(400, "Testo vuoto o troppo lungo")
+                service.insert(text)?.let { Response.text(409, it) } ?: Response.text(200, "ok")
+            }
+            "POST" to "press" -> service.press(r.query["k"].orEmpty())?.let { Response.text(409, it) } ?: Response.text(200, "ok")
             "POST" to "paste" -> {
                 val text = if (r.length in 1..200_000) r.body() else ""
                 if (text.isEmpty()) return Response.text(400, "Testo vuoto o troppo lungo")

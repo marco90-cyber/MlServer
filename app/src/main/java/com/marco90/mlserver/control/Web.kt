@@ -48,6 +48,7 @@ class Response(
 
 /** Piccolo server HTTP. La pagina è libera, i dati richiedono la chiave nell'intestazione X-Key. */
 class WebServer(
+    private val page: () -> ByteArray,
     private val key: () -> String,
     private val info: () -> String,
     private val ring: (Boolean) -> Unit,
@@ -119,7 +120,7 @@ class WebServer(
                 val query = first[1].substringAfter('?', "").split('&').filter { '=' in it }.associate {
                     it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8")
                 }
-                if (method == "GET" && path == "/") return reply(c, Response(200, "text/html; charset=utf-8", emptyMap(), PAGE.toByteArray()))
+                if (method == "GET" && path == "/") return reply(c, Response(200, "text/html; charset=utf-8", emptyMap(), page()))
 
                 // il cookie vale per scaricare e per la pagina Foto; ogni modifica richiede un'intestazione
                 val photos = path == "/foto" || path.startsWith("/foto/")

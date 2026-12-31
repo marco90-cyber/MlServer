@@ -181,6 +181,7 @@ class ServerService : Service() {
         val automations = Rules(this) { command -> act(command, remote, watchman) }
         val photos = Gallery(this)
         val web = WebServer(
+            { assets.open("panel.html").use { it.readBytes() } },
             { accessKey(this) },
             { snapshot(this).toString() },
             { on -> main.post { if (on) startRing() else stopRing() } },

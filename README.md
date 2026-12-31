@@ -18,7 +18,10 @@ I server nuovi che serviranno si aggiungono a questa app.
   Dal browser, «Foto e galleria» apre anche foto e file, senza un secondo accesso.
 - **Avvisi e automazioni**: riconosce il blackout (spariscono insieme carica e rete di casa, Wi-Fi o USB verso il router) e avvisa MLControl dalla
   rete mobile; regole «se succede questo, fai quello» con giorni e orari, che girano sul server. Si gestiscono
-  da MLControl. Gli avvisi restano sul server finché MLControl non si ricollega.
+  da MLControl o dal pannello web. Gli avvisi restano sul server finché MLControl non si ricollega.
+
+- **Pannello web** (`http://indirizzo:8765`): comandi rapidi, schermo con tastiera e mouse del computer, file con
+  miniature e selezione multipla, avvisi e automazioni, più server, tema e colore. La pagina è `assets/panel.html`.
 
 Fuori casa si usa con Tailscale: i collegamenti non sono cifrati, usarli solo su reti di cui ci si fida.
 
